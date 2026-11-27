@@ -380,7 +380,7 @@
     </li>`;
   }
 
-  function lembreteHTML(l) {
+  function lembreteHTML(l, compacto = false) {
     const sugestao = l.origem === 'claude';
     const meta = [
       horaValida(l.alarme) && `<span class="selo alarme">🔔 ${esc(l.alarme)}</span>`,
@@ -394,7 +394,7 @@
         <div class="item-titulo">${esc(l.texto)}</div>
         ${l.detalhe ? `<div class="detalhe">${esc(l.detalhe)}</div>` : ''}
         ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
-        ${lg ? `${lugarResumo(l)}<div class="acoes">${botaoIr(lg)}</div>` : ''}
+        ${lg && !compacto ? `${lugarResumo(l)}<div class="acoes">${botaoIr(lg)}</div>` : ''}
       </div>
     </li>`;
   }
@@ -447,10 +447,16 @@
     }
     if (!grupos.length) return '';
     const total = grupos.reduce((s, g) => s + g.itens.length, 0);
+    const grupoHTML = (g) => `<h3 class="sub-grupo">${esc(dataMedia(g.d.data))} · ${esc(g.d.titulo || '')}</h3><ul class="lista lista-esq">${g.itens.map((l) => lembreteHTML(l, true)).join('')}</ul>`;
+    // Os 2 dias mais recentes ficam abertos; os mais antigos, recolhidos (com a contagem à vista).
+    const antigos = grupos.slice(0, -2);
+    const recentes = grupos.slice(-2);
+    const nAntigos = antigos.reduce((s, g) => s + g.itens.length, 0);
     return `<section class="secao pendentes" id="pendentes">
       <h2>⏮ Ficou pendente <span class="contador">${total}</span></h2>
       <p class="dica">Lembretes de dias anteriores que você não marcou.</p>
-      ${grupos.map((g) => `<h3 class="sub-grupo">${esc(dataMedia(g.d.data))} · ${esc(g.d.titulo || '')}</h3><ul class="lista lista-esq">${g.itens.map(lembreteHTML).join('')}</ul>`).join('')}
+      ${antigos.length ? `<details class="mais-antigos"><summary>+ ${nAntigos} ${nAntigos === 1 ? 'lembrete' : 'lembretes'} de ${esc(dataCurta(antigos[0].d.data))} a ${esc(dataCurta(antigos[antigos.length - 1].d.data))}</summary>${antigos.map(grupoHTML).join('')}</details>` : ''}
+      ${recentes.map(grupoHTML).join('')}
     </section>`;
   }
 
@@ -535,7 +541,7 @@
         ${dia.agenda.length ? `<ol class="linha-tempo">${dia.agenda.map((it) => itemAgendaHTML(it, dia)).join('')}</ol>` : '<p class="vazio">Nada programado.</p>'}
         ${dia.nota ? `<p class="nota-dia">📝 ${esc(dia.nota)}</p>` : ''}
       </section>
-      ${dia.lembretes.length ? `<section class="secao"><h2>🧠 Não esquecer</h2><ul class="lista lista-esq">${dia.lembretes.map(lembreteHTML).join('')}</ul></section>` : ''}
+      ${dia.lembretes.length ? `<section class="secao"><h2>🧠 Não esquecer</h2><ul class="lista lista-esq">${dia.lembretes.map((l) => lembreteHTML(l)).join('')}</ul></section>` : ''}
       ${dormirHTML(dia)}
       ${secaoLugaresHTML(dia, 'explorar')}
       ${secaoLugaresHTML(dia, 'restaurantes')}`;
@@ -1027,6 +1033,12 @@
       if (rapido && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) irDia(sel + (dx < 0 ? 1 : -1));
     }, { passive: true });
 
+    window.addEventListener('hashchange', () => {
+      const nova = location.hash.replace('#', '');
+      const alvo = ['roteiro', 'checklist', 'info'].includes(nova) ? nova : 'hoje';
+      if (D && alvo !== aba) irAba(alvo);
+    });
+
     document.addEventListener('keydown', (e) => {
       if (!D || aba !== 'hoje' || e.target.closest('input, textarea')) return;
       if (e.key === 'ArrowLeft') irDia(sel - 1);
@@ -1079,6 +1091,7 @@
     $('#bloqueio').hidden = true;
     $('#app').hidden = false;
     render();
+    if (aba === 'roteiro') { const linha = $('.linha-dia.hoje'); if (linha) linha.scrollIntoView({ block: 'center' }); }
     if (parametros.get('ics') === '1') {
       const sec = $('#sec-ics');
       if (sec) { sec.scrollIntoView({ block: 'start' }); avisar('Toque no botão para baixar os alarmes.'); }

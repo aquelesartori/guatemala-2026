@@ -11,6 +11,7 @@
 //   --trocar-senha      pergunta uma senha nova, salva em dados/.senha-app e publica
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -50,6 +51,20 @@ function termosSensiveis(dados, senha) {
 }
 
 const contemTermo = (texto, termos) => termos.find((t) => texto.toLowerCase().includes(t.toLowerCase()));
+
+// Quando o código do app muda, o nome do cache no sw.js muda junto (o iPhone baixa a versão nova).
+// Mudar só o roteiro não troca o cache: os dados têm cache próprio.
+const ARQUIVOS_CASCO = ['index.html', 'app.css', 'app.js', 'manifest.webmanifest',
+  'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon-32.png'];
+function atualizarVersaoDoCache() {
+  const hash = createHash('sha256');
+  for (const f of ARQUIVOS_CASCO) hash.update(f).update(readFileSync(resolve(PASTA_APP, f)));
+  const versao = hash.digest('hex').slice(0, 10);
+  const caminhoSw = resolve(PASTA_APP, 'sw.js');
+  const sw = readFileSync(caminhoSw, 'utf8');
+  const novo = sw.replace(/^const VERSAO = '[^']*';$/m, `const VERSAO = '${versao}';`);
+  if (novo !== sw) { writeFileSync(caminhoSw, novo); console.log(`  ✓ versão do app: ${versao}`); }
+}
 
 async function perguntarSenhaNova() {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -105,6 +120,7 @@ async function main() {
     writeFileSync(CAMINHO_ENC, `${JSON.stringify(envelope)}\n`);
     console.log('  ✓ data.enc.json gerado e conferido');
   }
+  atualizarVersaoDoCache();
   if (SO_CRIPTOGRAFAR) { console.log('\nPronto (só criptografei, sem commit e sem push).'); return; }
 
   // 3. Conferência de segurança antes do commit

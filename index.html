@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Guatemala">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Guatemala 2026–27</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="carregando" class="carregando" role="status">Abrindo o roteiro…</div>
+
+  <div id="bloqueio" class="bloqueio" hidden>
+    <form id="form-senha" class="bloqueio-caixa">
+      <img class="bloqueio-icone" src="icons/icon-192.png" alt="" width="96" height="96">
+      <h1>Guatemala 2026–27</h1>
+      <p id="bloqueio-msg">Digite a senha do app. Neste aparelho, você só precisa fazer isso uma vez.</p>
+      <label for="senha" class="sr">Senha</label>
+      <div class="campo-senha">
+        <input id="senha" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+        <button type="button" id="mostrar-senha" class="btn-olho" aria-label="Mostrar senha">👁</button>
+      </div>
+      <p id="senha-erro" class="erro" role="alert" hidden></p>
+      <button type="submit" class="btn btn-grande">Entrar</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <main id="tela" tabindex="-1"></main>
+    <nav class="abas" aria-label="Seções">
+      <button class="aba" data-aba="hoje">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="2.2" fill="currentColor"/></svg>
+        <span>Hoje</span>
+      </button>
+      <button class="aba" data-aba="roteiro">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></svg>
+        <span>Roteiro</span>
+      </button>
+      <button class="aba" data-aba="checklist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="m8 12 3 3 5-6"/></svg>
+        <span>Checklist</span>
+      </button>
+      <button class="aba" data-aba="info">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/></svg>
+        <span>Info</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:24px">Este app precisa de JavaScript ligado.</p></noscript>
+</body>
+</html>

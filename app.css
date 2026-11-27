@@ -87,14 +87,16 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
   place-items: center;
   padding: calc(24px + var(--topo)) 20px calc(24px + var(--base));
 }
+.bloqueio { grid-template-columns: minmax(0, 380px); justify-content: center; }
 .carregando { color: var(--txt2); font-size: 1.1rem; }
-.bloqueio-caixa { width: 100%; max-width: 380px; text-align: center; display: grid; gap: 16px; }
+.bloqueio-caixa { width: 100%; min-width: 0; text-align: center; display: grid; gap: 16px; }
 .bloqueio-icone { width: 96px; height: 96px; border-radius: 22px; margin: 0 auto; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
 .bloqueio h1 { font-size: 1.6rem; }
 .bloqueio p { color: var(--txt2); }
 .campo-senha { display: flex; gap: 8px; }
 .campo-senha input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   min-height: 56px;
   padding: 0 16px;
@@ -268,6 +270,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .anel circle { fill: none; stroke-width: 3.5; }
 .anel .anel-fundo { stroke: color-mix(in srgb, var(--r) 25%, transparent); }
 .anel .anel-prog { stroke: var(--r); stroke-linecap: round; transition: stroke-dasharray .3s; }
+.anel .anel-prog[stroke-dasharray^="0 "] { opacity: 0; }
 .chip-dia.sel .anel .anel-fundo { stroke: color-mix(in srgb, var(--sobre-r) 30%, transparent); }
 .chip-dia.sel .anel .anel-prog { stroke: var(--sobre-r); }
 .anel-num { position: relative; font-size: 1.05rem; font-weight: 800; }
@@ -349,7 +352,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .hora-fuso { font-size: .7rem; font-weight: 700; color: var(--aten-bd); text-transform: uppercase; line-height: 1.1; }
 .col-corpo { min-width: 0; }
 .item-titulo { font-weight: 600; font-size: 1.02rem; }
-.ic { display: inline-block; width: 1.4em; text-align: center; }
+.ic { display: inline-block; min-width: 1.4em; margin-right: 6px; text-align: center; }
 .detalhe { color: var(--txt2); font-size: .92rem; margin-top: 3px; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
 .onde { color: var(--txt2); font-size: .9rem; margin-top: 4px; }
@@ -418,6 +421,23 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .pendentes { border: 2px solid var(--aten-bd); border-radius: 18px; padding: 14px 12px 12px; background: var(--aten-bg); }
 .pendentes > h2 { color: var(--aten-bd); margin-bottom: 4px; }
 .pendentes .dica { margin: 0 0 6px; }
+.mais-antigos { margin: 4px 0 6px; }
+.mais-antigos summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--linha);
+  font-weight: 650;
+  color: var(--aten-bd);
+  cursor: pointer;
+  list-style: none;
+}
+.mais-antigos summary::-webkit-details-marker { display: none; }
+.mais-antigos summary::after { content: "▾"; margin-left: auto; padding-left: 10px; }
+.mais-antigos[open] summary::after { content: "▴"; }
 .nota-dia { margin-top: 10px; padding: 10px 14px; border-radius: var(--raio); background: var(--card2); color: var(--txt2); font-size: .92rem; }
 
 /* ---------- Lugares e hospedagem ---------- */
