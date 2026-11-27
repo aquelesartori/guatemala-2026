@@ -1,0 +1,20 @@
+# O repositório é PÚBLICO. Nada da viagem em texto legível entra aqui.
+# O roteiro só vai criptografado, em data.enc.json.
+
+# Dados e documentos da viagem (ficam fora desta pasta, mas por garantia)
+dados/
+documentos/
+viagem.json
+*.senha*
+.senha-app
+*.pdf
+
+# Arquivos gerados pelo app no seu aparelho
+*.ics
+guatemala-checks-*.json
+
+# Sistema e ferramentas
+.DS_Store
+node_modules/
+test-results/
+playwright-report/

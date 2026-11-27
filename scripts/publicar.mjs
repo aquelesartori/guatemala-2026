@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// Publica o roteiro no app:
+//   1. checa dados/viagem.json;
+//   2. criptografa para app/data.enc.json com a senha de dados/.senha-app;
+//   3. confere que nada legível da viagem vai para o GitHub;
+//   4. faz commit e push.
+//
+// Uso (de dentro de app/):   node scripts/publicar.mjs ["mensagem opcional"]
+// Opções:
+//   --so-criptografar   só gera data.enc.json (sem commit e sem push)
+//   --trocar-senha      pergunta uma senha nova, salva em dados/.senha-app e publica
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import { checarDados, CAMINHO_DADOS } from './checar-dados.mjs';
+import { criptografar, descriptografar } from './cripto.mjs';
+
+const PASTA_APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CAMINHO_SENHA = resolve(PASTA_APP, '../dados/.senha-app');
+const CAMINHO_ENC = resolve(PASTA_APP, 'data.enc.json');
+
+const args = process.argv.slice(2);
+const SO_CRIPTOGRAFAR = args.includes('--so-criptografar');
+const TROCAR_SENHA = args.includes('--trocar-senha');
+const mensagemLivre = args.find((a) => !a.startsWith('--'));
+
+const parar = (msg) => { console.error(`\n✗ ${msg}`); process.exit(1); };
+const git = (...a) => execFileSync('git', ['-C', PASTA_APP, ...a], { encoding: 'utf8' }).trim();
+
+// Termos que nunca podem aparecer legíveis no repositório público.
+// Ficam codificados aqui para que este próprio arquivo não os contenha.
+const TERMOS_FIXOS = ['YWRyYQ==', 'QlBHR0NZ', 'NTIwNg=='].map((b) => Buffer.from(b, 'base64').toString());
+
+function termosSensiveis(dados, senha) {
+  const termos = new Set(TERMOS_FIXOS);
+  const add = (t) => { if (t && String(t).trim().length >= 4) termos.add(String(t).trim()); };
+  for (const v of dados.voos || []) add(v.reserva);
+  for (const h of Object.values(dados.hospedagens || {})) {
+    add(h.nome);
+    for (const m of String(h.reserva || '').matchAll(/\d[\d.]{5,}\d/g)) { add(m[0]); add(m[0].replace(/\./g, '')); }
+  }
+  for (const l of Object.values(dados.lugares || {})) {
+    if (l.telefone) { add(l.telefone); add(l.telefone.replace(/\D/g, '').slice(-8)); }
+  }
+  add(senha);
+  return [...termos];
+}
+
+const contemTermo = (texto, termos) => termos.find((t) => texto.toLowerCase().includes(t.toLowerCase()));
+
+async function perguntarSenhaNova() {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const a = (await rl.question('Senha nova do app: ')).trim();
+  const b = (await rl.question('Repita a senha nova: ')).trim();
+  rl.close();
+  if (!a) parar('A senha não pode ficar vazia.');
+  if (a !== b) parar('As duas senhas não são iguais. Nada foi alterado.');
+  writeFileSync(CAMINHO_SENHA, a, { mode: 0o600 });
+  console.log('✓ Senha nova salva em dados/.senha-app');
+}
+
+async function main() {
+  // 1. Checagem
+  console.log('1/4 Checando os dados…');
+  const { erros, avisos, dados } = checarDados();
+  for (const a of avisos) console.log(`  • aviso: ${a}`);
+  if (erros.length) {
+    for (const e of erros) console.log(`  ✗ ${e}`);
+    parar('Corrija os erros acima em dados/viagem.json antes de publicar.');
+  }
+  console.log('  ✓ dados válidos');
+
+  // 2. Criptografia
+  if (TROCAR_SENHA) await perguntarSenhaNova();
+  if (!existsSync(CAMINHO_SENHA)) parar('Não achei dados/.senha-app. Crie esse arquivo com a senha do app (só a senha, nada mais).');
+  const senha = readFileSync(CAMINHO_SENHA, 'utf8').trim();
+  if (!senha) parar('dados/.senha-app está vazio.');
+  const textoClaro = JSON.stringify(JSON.parse(readFileSync(CAMINHO_DADOS, 'utf8')));
+  const termos = termosSensiveis(dados, senha);
+
+  console.log('2/4 Criptografando…');
+  let reaproveitar = false;
+  if (existsSync(CAMINHO_ENC) && !TROCAR_SENHA) {
+    try {
+      const atual = JSON.parse(readFileSync(CAMINHO_ENC, 'utf8'));
+      reaproveitar = (await descriptografar(atual, senha)) === textoClaro;
+    } catch { /* senha trocada ou arquivo antigo: gera de novo */ }
+  }
+  if (reaproveitar) {
+    console.log('  ✓ o roteiro não mudou desde a última publicação (arquivo mantido)');
+  } else {
+    let envelope;
+    // O texto criptografado é aleatório; se por acaso formar um termo proibido, sorteia de novo.
+    for (let tentativa = 0; tentativa < 50; tentativa++) {
+      envelope = await criptografar(textoClaro, senha);
+      envelope.publicadoEm = new Date().toISOString();
+      if (!contemTermo(JSON.stringify(envelope), termos)) break;
+      envelope = null;
+    }
+    if (!envelope) parar('Não consegui gerar um arquivo criptografado limpo. Tente de novo.');
+    if ((await descriptografar(envelope, senha)) !== textoClaro) parar('A verificação da criptografia falhou. Nada foi publicado.');
+    writeFileSync(CAMINHO_ENC, `${JSON.stringify(envelope)}\n`);
+    console.log('  ✓ data.enc.json gerado e conferido');
+  }
+  if (SO_CRIPTOGRAFAR) { console.log('\nPronto (só criptografei, sem commit e sem push).'); return; }
+
+  // 3. Conferência de segurança antes do commit
+  console.log('3/4 Conferindo que nada legível vai para o GitHub…');
+  if (!existsSync(resolve(PASTA_APP, '.git'))) parar('A pasta app/ ainda não é um repositório git.');
+  if (!existsSync(resolve(PASTA_APP, '.gitignore'))) parar('Falta o arquivo app/.gitignore.');
+  git('add', '-A');
+  const preparados = git('diff', '--cached', '--name-only').split('\n').filter(Boolean);
+  const proibido = preparados.find((f) => /(^|\/)(dados|documentos)\//.test(f) || /viagem\.json$|\.senha|\.pdf$/i.test(f));
+  if (proibido) { git('reset', '-q'); parar(`O arquivo "${proibido}" não pode ir para o GitHub. Nada foi enviado.`); }
+  let vazou = '';
+  try {
+    vazou = git('grep', '--cached', '-i', '-I', '-l', '-F', ...termos.flatMap((t) => ['-e', t]));
+  } catch { /* git grep sai com erro quando não acha nada: é o que queremos */ }
+  if (vazou) { git('reset', '-q'); parar(`Achei dados da viagem em texto legível em: ${vazou.replace(/\n/g, ', ')}. Nada foi enviado.`); }
+  console.log('  ✓ nenhum dado da viagem legível');
+
+  // 4. Commit e push
+  console.log('4/4 Enviando para o GitHub…');
+  let houveCommit = false;
+  try { git('diff', '--cached', '--quiet'); } catch { houveCommit = true; }
+  if (houveCommit) {
+    const quando = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    git('commit', '-q', '-m', mensagemLivre || `Atualiza o app (${quando})`);
+    console.log('  ✓ commit criado');
+  } else {
+    console.log('  • nada novo para salvar');
+  }
+  let temUpstream = true;
+  try { git('rev-parse', '--abbrev-ref', '@{u}'); } catch { temUpstream = false; }
+  try {
+    execFileSync('git', ['-C', PASTA_APP, 'push', ...(temUpstream ? [] : ['-u', 'origin', 'HEAD'])], { stdio: 'inherit' });
+  } catch {
+    parar('O push falhou. Confira a internet e se você está logado no GitHub (gh auth status).');
+  }
+  const origem = git('remote', 'get-url', 'origin');
+  const m = origem.match(/github\.com[/:]([^/]+)\/(.+?)(\.git)?$/);
+  console.log('\nPublicado ✅');
+  if (m) console.log(`O app atualiza em 1–2 minutos: https://${m[1].toLowerCase()}.github.io/${m[2]}/`);
+  console.log('No iPhone, abra o app com internet para ele baixar o roteiro novo.');
+}
+
+main().catch((e) => parar(e.message || String(e)));
