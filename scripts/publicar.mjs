@@ -29,7 +29,7 @@ const TROCAR_SENHA = args.includes('--trocar-senha');
 const mensagemLivre = args.find((a) => !a.startsWith('--'));
 
 const parar = (msg) => { console.error(`\n✗ ${msg}`); process.exit(1); };
-const git = (...a) => execFileSync('git', ['-C', PASTA_APP, ...a], { encoding: 'utf8' }).trim();
+const git = (...a) => execFileSync('git', ['-C', PASTA_APP, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 // Termos que nunca podem aparecer legíveis no repositório público.
 // Ficam codificados aqui para que este próprio arquivo não os contenha.
