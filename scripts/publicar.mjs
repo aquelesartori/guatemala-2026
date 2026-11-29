@@ -55,7 +55,8 @@ const contemTermo = (texto, termos) => termos.find((t) => texto.toLowerCase().in
 // Quando o código do app muda, o nome do cache no sw.js muda junto (o iPhone baixa a versão nova).
 // Mudar só o roteiro não troca o cache: os dados têm cache próprio.
 const ARQUIVOS_CASCO = ['index.html', 'app.css', 'app.js', 'manifest.webmanifest',
-  'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon-32.png'];
+  'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon-32.png',
+  'fonts/AtkinsonHyperlegible-Regular.ttf', 'fonts/AtkinsonHyperlegible-Bold.ttf'];
 function atualizarVersaoDoCache() {
   const hash = createHash('sha256');
   for (const f of ARQUIVOS_CASCO) hash.update(f).update(readFileSync(resolve(PASTA_APP, f)));

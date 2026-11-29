@@ -3,12 +3,13 @@
 // - data.enc.json: primeiro da rede (até 3 s); sem rede, usa a cópia salva.
 // A linha VERSAO é atualizada sozinha pelo scripts/publicar.mjs quando o código muda.
 
-const VERSAO = 'cde6b1fbb3';
+const VERSAO = '78bc6a27e7';
 const CASCO = `gt-casco-${VERSAO}`;
 const DADOS = 'gt-dados';
 const ARQUIVOS = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon-32.png',
+  'fonts/AtkinsonHyperlegible-Regular.ttf', 'fonts/AtkinsonHyperlegible-Bold.ttf',
 ];
 const URL_DADOS = new URL('data.enc.json', self.registration.scope).href;
 

@@ -4,7 +4,7 @@
 'use strict';
 
 (() => {
-  const VERSAO_APP = '1.0';
+  const VERSAO_APP = '1.1';
   const CHAVE_SENHA = 'gt.senha';
   const CHAVE_ESTADO = 'gt.estado.v1';
   const CHAVE_ENC = 'gt.dadosEnc';
@@ -19,6 +19,8 @@
   const dois = (n) => String(n).padStart(2, '0');
   const horaValida = (h) => typeof h === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
   const cssId = (id) => (window.CSS && CSS.escape ? CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&'));
+  // Ícone do conjunto definido no index.html
+  const ic = (nome, classe = '') => `<svg class="i${classe ? ` ${classe}` : ''}" aria-hidden="true"><use href="#i-${nome}"/></svg>`;
 
   function lerLocal(chave) { try { return localStorage.getItem(chave); } catch { return null; } }
   function gravarLocal(chave, valor) { try { localStorage.setItem(chave, valor); return true; } catch { return false; } }
@@ -140,10 +142,8 @@
   let D = null; // dados preparados
   let fonte = { origem: 'rede', publicadoEm: null }; // de onde vieram os dados
 
-  const PALETA = [
-    ['#5b6b80', '#9fb0c6'], ['#b93c0b', '#fb8f4b'], ['#0b6aa2', '#4cc0f5'], ['#18794e', '#57d68d'],
-    ['#9d1fa6', '#e588ef'], ['#a1520a', '#f5b041'], ['#b4163f', '#fb7d99'], ['#4d7a12', '#a6e05a'],
-  ];
+  // Cores discretas por região (só um ponto ao lado do nome). Regiões com o mesmo sufixo dividem a cor.
+  const PALETA = ['#8a94a6', '#c2643c', '#3b7fb6', '#3f8a5f', '#93589f', '#b0832c', '#b8485e', '#5f7f2a'];
 
   function prepararDados(bruto) {
     const meta = objeto(bruto.meta);
@@ -163,7 +163,6 @@
       }));
     for (const d of dias) if (!d.tz) d.tz = fusoBase;
 
-    // Cor por região: regiões com o mesmo sufixo ("… · Lago Atitlán") dividem a cor.
     const grupoDe = (id) => {
       const nome = objeto(regioes[id]).nome || id || '';
       return nome.includes(' · ') ? nome.split(' · ').pop() : nome;
@@ -191,7 +190,7 @@
   const regiao = (id) => ({ nome: id || '', explorar: [], restaurantes: [], ...objeto(D.regioes[id]) });
   const nomeCurtoRegiao = (id) => (regiao(id).nome || '').split(' · ')[0];
   const lugar = (id) => (id && D.lugares[id] && typeof D.lugares[id] === 'object' ? D.lugares[id] : null);
-  const estiloReg = (id) => { const [c, cd] = D.corDe(id); return `--rc:${c};--rcd:${cd}`; };
+  const estiloReg = (id) => `--r:${D.corDe(id)}`;
 
   function nomeFuso(tz) {
     const rotulo = objeto(D && D.meta.fusos)[tz];
@@ -238,13 +237,12 @@
   const hojeIdx = () => (sit && sit.fase === 'durante' ? sit.i : -1);
 
   // ---------------------------------------------------------------- progresso
-  function idsDoDia(d) {
-    return [...d.agenda, ...d.lembretes].map((x) => x.id).filter(Boolean);
-  }
+  const idsDoDia = (d) => [...d.agenda, ...d.lembretes].map((x) => x.id).filter(Boolean);
   function progressoDia(d) {
     const ids = idsDoDia(d);
     return { feitos: ids.filter(feito).length, total: ids.length };
   }
+  const estadoProgresso = ({ feitos, total }) => (!total ? '' : feitos === total ? 'completo' : 'pendente');
 
   // ---------------------------------------------------------------- mapas
   function destino(l) {
@@ -253,41 +251,38 @@
   }
   const urlGoogle = (l) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino(l))}`;
   const urlApple = (l) => `https://maps.apple.com/?daddr=${encodeURIComponent(destino(l))}${l.nome ? `&q=${encodeURIComponent(l.nome)}` : ''}`;
-  function botaoIr(l, rotulo = 'Ir') {
+  function botaoIr(l, variante = '') {
     const apple = estado.prefs.mapas === 'apple';
-    return `<a class="btn-ir" href="${esc(apple ? urlApple(l) : urlGoogle(l))}" target="_blank" rel="noopener" aria-label="${esc(`${rotulo}: rota até ${l.nome || 'o local'}`)}">${esc(rotulo)}</a>`;
+    return `<a class="btn-ir${variante ? ` ${variante}` : ''}" href="${esc(apple ? urlApple(l) : urlGoogle(l))}" target="_blank" rel="noopener" aria-label="${esc(`Ir: rota até ${l.nome || 'o local'}`)}">${ic('ir')}<span>Ir</span></a>`;
   }
   function linkAlternativo(l) {
     const apple = estado.prefs.mapas === 'apple';
-    return `<a class="link-alt" href="${esc(apple ? urlGoogle(l) : urlApple(l))}" target="_blank" rel="noopener">${apple ? 'Google Maps' : 'Apple Maps'}</a>`;
+    return `<a class="link-alt" href="${esc(apple ? urlGoogle(l) : urlApple(l))}" target="_blank" rel="noopener">${apple ? 'Google Maps' : 'Apple Maps'}${ic('externo')}</a>`;
   }
   const linkTel = (t) => `<a class="tel" href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">${esc(t)}</a>`;
 
   // ---------------------------------------------------------------- pedaços de HTML
-  const ICONES = { voo: '✈️', transfer: '🚐', passeio: '🥾', refeicao: '🍽️', livre: '🧭', reuniao: '👥', hospedagem: '🛏️' };
-  const icone = (tipo) => ICONES[tipo] || '•';
+  const ICONE_TIPO = { voo: 'voo', transfer: 'transfer', passeio: 'passeio', refeicao: 'refeicao', livre: 'livre', reuniao: 'reuniao', hospedagem: 'hospedagem' };
+  const icTipo = (tipo) => ic(ICONE_TIPO[tipo] || 'ponto');
   const ROTULO_STATUS = { 'a-definir': 'a definir', aguardando: 'aguardando' };
+  const secaoCab = (titulo, contador = '', classeContador = '') => `<div class="secao-cab"><h2>${titulo}</h2>${contador !== '' ? `<span class="contador${classeContador ? ` ${classeContador}` : ''}">${contador}</span>` : ''}</div>`;
 
   function caixaCheck(id, rotulo) {
-    if (!id) return '<span></span>';
-    return `<label class="chk"><input type="checkbox" data-check="${esc(id)}" ${feito(id) ? 'checked' : ''} aria-label="${esc(`Feito: ${rotulo || ''}`)}"><span class="caixa" aria-hidden="true"></span></label>`;
-  }
-
-  function anel(feitos, total, numero) {
-    const pct = total ? Math.round((feitos / total) * 100) : 0;
-    return `<span class="anel-caixa"><svg class="anel" viewBox="0 0 36 36" aria-hidden="true"><circle class="anel-fundo" cx="18" cy="18" r="15.5"/><circle class="anel-prog" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg><span class="anel-num">${numero}</span></span>`;
+    if (!id) return '<span class="chk-vazio"></span>';
+    return `<label class="chk"><input type="checkbox" data-check="${esc(id)}" ${feito(id) ? 'checked' : ''} aria-label="${esc(`Feito: ${rotulo || ''}`)}"><span class="caixa" aria-hidden="true">${ic('check')}</span></label>`;
   }
 
   function faixaDias() {
     const h = hojeIdx();
-    return `<nav class="faixa" id="faixa" aria-label="Dias da viagem">${D.dias.map((d, i) => {
+    let html = '';
+    D.dias.forEach((d, i) => {
       const p = partesData(d.data);
-      const { feitos, total } = progressoDia(d);
-      const classes = ['chip-dia', 'reg', i === sel && 'sel', i === h && 'hoje', h >= 0 && i < h && 'passado', total && feitos === total && 'completo'].filter(Boolean).join(' ');
-      const mes = i === 0 || p.d === 1 ? MESES_C[p.m - 1] : '';
-      return `<button class="${classes}" style="${estiloReg(d.regiao)}" data-acao="ir-dia" data-i="${i}" data-chip="${i}" aria-label="${esc(`${tituloData(d.data)}${i === h ? ' (hoje)' : ''}`)}"${i === sel ? ' aria-current="date"' : ''}>
-        <span class="chip-sem">${i === h ? 'hoje' : SEMANA_C[p.sem]}</span>${anel(feitos, total, p.d)}<span class="chip-mes">${mes || '&nbsp;'}</span></button>`;
-    }).join('')}</nav>`;
+      if (i === 0 || p.d === 1) html += `<span class="semana-mes" aria-hidden="true">${MESES_C[p.m - 1]}</span>`;
+      const classes = ['dia-chip', i === sel && 'sel', i === h && 'hoje', h >= 0 && i < h && 'passado', estadoProgresso(progressoDia(d))].filter(Boolean).join(' ');
+      html += `<button class="${classes}" data-acao="ir-dia" data-i="${i}" data-chip="${i}" aria-label="${esc(`${tituloData(d.data)}${i === h ? ' (hoje)' : ''}`)}"${i === sel ? ' aria-current="date"' : ''}>
+        <span class="dc-sem">${i === h ? 'hoje' : SEMANA_C[p.sem]}</span><span class="dc-num">${p.d}</span><span class="dc-ponto"></span></button>`;
+    });
+    return `<nav class="semana" id="faixa" aria-label="Dias da viagem">${html}</nav>`;
   }
 
   function rotuloRelativo(i) {
@@ -295,22 +290,22 @@
     if (h === null) return '';
     const n = i - h;
     if (n === 0) return '<span class="relativo selo-hoje">Hoje</span>';
-    if (n === 1) return '<span class="relativo">amanhã</span>';
-    if (n === -1) return '<span class="relativo">ontem</span>';
-    return `<span class="relativo">${n > 0 ? `daqui a ${n} dias` : `há ${-n} dias`}</span>`;
+    if (n === 1) return '<span class="relativo">Amanhã</span>';
+    if (n === -1) return '<span class="relativo">Ontem</span>';
+    return `<span class="relativo">${n > 0 ? `Daqui a ${n} dias` : `Há ${-n} dias`}</span>`;
   }
 
   function relogioHTML(dia) {
-    return `<span class="relogio" id="relogio">🕒 Agora <b>${horaNoFuso(agoraMs(), dia.tz)}</b> · ${esc(horaDoFuso(dia.tz))}</span>`;
+    return `<span class="relogio" id="relogio">${ic('relogio')}<span>Agora <b>${horaNoFuso(agoraMs(), dia.tz)}</b> · ${esc(horaDoFuso(dia.tz))}</span></span>`;
   }
 
   function alertasHTML(dia) {
     if (!dia.alertas.length) return '';
     const NOME = { info: 'Informação', atencao: 'Atenção', risco: 'Risco' };
-    const SIMBOLO = { info: 'ℹ️', atencao: '⚠️', risco: '⛔' };
+    const ICONE = { info: 'info', atencao: 'alerta', risco: 'risco' };
     return `<div class="alertas">${dia.alertas.map((a) => {
       const n = NOME[a.nivel] ? a.nivel : 'info';
-      return `<div class="alerta ${n}" role="note"><span aria-hidden="true">${SIMBOLO[n]}</span><div><span class="alerta-nivel">${NOME[n]}</span>${esc(a.texto)}</div></div>`;
+      return `<div class="alerta ${n}" role="note"><span class="alerta-ic">${ic(ICONE[n])}</span><div><span class="alerta-nivel">${NOME[n]}</span><p>${esc(a.texto)}</p></div></div>`;
     }).join('')}</div>`;
   }
 
@@ -320,7 +315,7 @@
     const titulo = String(it.titulo || it.texto || '').toLowerCase();
     const jaDito = titulo.includes(String(l.nome).toLowerCase().split(' (')[0].split(' —')[0]);
     const aviso = l.confianca === 'baixa' ? ' · <span class="aviso-end">endereço a confirmar</span>' : '';
-    return jaDito && !aviso ? '' : `<div class="onde">📍 ${esc(l.nome)}${aviso}</div>`;
+    return jaDito && !aviso ? '' : `<p class="onde">${ic('pin')}<span>${esc(l.nome)}${aviso}</span></p>`;
   }
 
   function lugaresDaRegiao(dia, tipo) {
@@ -329,22 +324,22 @@
       .sort((a, b) => (visitado(a.id) - visitado(b.id)) || (a.ordem - b.ordem));
   }
   const MSG_VAZIA = {
-    explorar: 'Nenhum lugar salvo ainda — peça ao Claude para adicionar.',
-    restaurantes: 'Nenhum restaurante salvo ainda — peça ao Claude para adicionar.',
+    explorar: 'Nenhum lugar salvo ainda. Peça ao Claude para adicionar.',
+    restaurantes: 'Nenhum restaurante salvo ainda. Peça ao Claude para adicionar.',
   };
 
   function lugarHTML(id, l, compacto = false) {
     const v = visitado(id);
-    const info = [l.horario && `🕘 ${esc(l.horario)}`, l.preco && `💲 ${esc(l.preco)}`].filter(Boolean);
+    const info = [l.horario && `<span>${ic('relogio')}${esc(l.horario)}</span>`, l.preco && `<span>${ic('preco')}${esc(l.preco)}</span>`].filter(Boolean);
     return `<li class="lugar ${v ? 'visitado' : ''}">
-      <div class="lugar-nome">${esc(l.nome || id)}</div>
-      ${l.endereco ? `<div class="lugar-end">${esc(l.endereco)}</div>` : ''}
-      ${l.confianca === 'baixa' ? '<div class="aviso-end">⚠︎ endereço a confirmar</div>' : ''}
-      ${!compacto && info.length ? `<div class="lugar-info">${info.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}
-      ${!compacto && l.nota ? `<div class="lugar-nota">${esc(l.nota)}</div>` : ''}
-      ${!compacto && l.telefone ? `<div>📞 ${linkTel(l.telefone)}</div>` : ''}
+      <p class="lugar-nome">${esc(l.nome || id)}</p>
+      ${l.endereco ? `<p class="lugar-end">${esc(l.endereco)}</p>` : ''}
+      ${l.confianca === 'baixa' ? `<p class="aviso-end">${ic('alerta')}endereço a confirmar</p>` : ''}
+      ${!compacto && info.length ? `<div class="lugar-info">${info.join('')}</div>` : ''}
+      ${!compacto && l.nota ? `<p class="lugar-nota">${esc(l.nota)}</p>` : ''}
+      ${!compacto && l.telefone ? `<p class="lugar-tel">${ic('telefone')}${linkTel(l.telefone)}</p>` : ''}
       <div class="acoes">${botaoIr(l)}${compacto ? '' : linkAlternativo(l)}
-        <button class="btn-jafui" data-acao="visitado" data-lugar="${esc(id)}" aria-pressed="${v}">${v ? '✓ já fui' : 'já fui?'}</button></div>
+        <button class="btn-jafui" data-acao="visitado" data-lugar="${esc(id)}" aria-pressed="${v}">${v ? ic('check') : ''}Já fui</button></div>
     </li>`;
   }
 
@@ -362,37 +357,39 @@
     if (tipoLista && it.id) {
       const itens = lugaresDaRegiao(dia, tipoLista);
       const idExp = `exp-${it.id}`;
-      acoes.push(`<button class="btn-texto" data-acao="expandir" aria-expanded="false" aria-controls="${esc(idExp)}">${tipoLista === 'restaurantes' ? 'Ver restaurantes' : 'Ver lugares'}${itens.length ? ` (${itens.length})` : ''}</button>`);
-      expansao = `<div class="expande" id="${esc(idExp)}" hidden>${itens.length ? `<ul>${itens.map((x) => lugarHTML(x.id, x.l, true)).join('')}</ul>` : `<p class="dica" style="margin:0">${MSG_VAZIA[tipoLista]}</p>`}</div>`;
+      acoes.push(`<button class="btn-texto" data-acao="expandir" aria-expanded="false" aria-controls="${esc(idExp)}">${tipoLista === 'restaurantes' ? 'Ver restaurantes' : 'Ver lugares'}${itens.length ? ` · ${itens.length}` : ''}${ic('baixo')}</button>`);
+      expansao = `<div class="expande" id="${esc(idExp)}" hidden>${itens.length ? `<ul class="lugares">${itens.map((x) => lugarHTML(x.id, x.l, true)).join('')}</ul>` : `<p class="secao-sub">${MSG_VAZIA[tipoLista]}</p>`}</div>`;
     }
     return `<li class="item ${feito(it.id) ? 'feito' : ''}" ${it.id ? `data-item="${esc(it.id)}"` : ''}>
       <div class="col-hora">${hora}</div>
-      <div class="col-corpo">
-        <div class="item-titulo"><span class="ic" aria-hidden="true">${icone(it.tipo)}</span>${esc(it.titulo)}</div>
-        ${it.detalhe ? `<div class="detalhe">${esc(it.detalhe)}</div>` : ''}
-        ${tzProprio ? `<div class="detalhe">Horário: ${esc(horaDoFuso(tzProprio))}</div>` : ''}
+      <div class="item-cartao">
+        <div class="item-cab">
+          <span class="circulo-ic pequeno">${icTipo(it.tipo)}</span>
+          <div class="item-texto"><p class="item-titulo">${esc(it.titulo)}</p>${status ? `<div class="meta">${status}</div>` : ''}</div>
+          ${caixaCheck(it.id, it.titulo)}
+        </div>
+        ${it.detalhe ? `<p class="detalhe">${esc(it.detalhe)}</p>` : ''}
+        ${tzProprio ? `<p class="detalhe">Horário: ${esc(horaDoFuso(tzProprio))}</p>` : ''}
         ${lugarResumo(it)}
-        ${status ? `<div class="meta">${status}</div>` : ''}
         ${acoes.length ? `<div class="acoes">${acoes.join('')}</div>` : ''}
         ${expansao}
       </div>
-      ${caixaCheck(it.id, it.titulo)}
     </li>`;
   }
 
   function lembreteHTML(l, compacto = false) {
     const sugestao = l.origem === 'claude';
     const meta = [
-      horaValida(l.alarme) && `<span class="selo alarme">🔔 ${esc(l.alarme)}</span>`,
-      l.quando === 'noite' && '<span class="selo">à noite</span>',
-      sugestao && '<span class="tag-sugestao">sugestão</span>',
+      horaValida(l.alarme) && `<span class="selo">${ic('sino')}${esc(l.alarme)}</span>`,
+      l.quando === 'noite' && `<span class="selo">${ic('lua')}à noite</span>`,
+      sugestao && `<span class="selo sug">${ic('estrela')}sugestão</span>`,
     ].filter(Boolean);
     const lg = lugar(l.lugar);
-    return `<li class="item ${sugestao ? 'sugestao' : ''} ${feito(l.id) ? 'feito' : ''}" ${l.id ? `data-item="${esc(l.id)}"` : ''}>
+    return `<li class="linha ${sugestao ? 'sugestao' : ''} ${feito(l.id) ? 'feito' : ''}" ${l.id ? `data-item="${esc(l.id)}"` : ''}>
       ${caixaCheck(l.id, l.texto)}
-      <div class="col-corpo">
-        <div class="item-titulo">${esc(l.texto)}</div>
-        ${l.detalhe ? `<div class="detalhe">${esc(l.detalhe)}</div>` : ''}
+      <div class="linha-corpo">
+        <p class="linha-titulo">${esc(l.texto)}</p>
+        ${l.detalhe ? `<p class="linha-detalhe">${esc(l.detalhe)}</p>` : ''}
         ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
         ${lg && !compacto ? `${lugarResumo(l)}<div class="acoes">${botaoIr(lg)}</div>` : ''}
       </div>
@@ -426,15 +423,15 @@
   }
   function proximoHTML() {
     const p = proximoItem();
-    if (!p) return '<section class="proximo vazio">Nada mais com horário por hoje. ✨</section>';
+    if (!p) return `<section class="proximo vazio">${ic('check')}<span>Nada mais com horário por hoje.</span></section>`;
     const tz = p.it.tz || p.d.tz;
     const l = lugar(p.it.lugar);
     return `<section class="proximo" aria-label="Próximo compromisso">
-      <div class="proximo-rotulo">Próximo</div>
-      <div class="proximo-quando">${contagem(p.ms)}</div>
-      <div class="proximo-titulo"><span class="ic" aria-hidden="true">${icone(p.it.tipo)}</span>${esc(p.it.titulo)}</div>
-      <div class="proximo-hora">${p.amanha ? 'amanhã, ' : ''}às <b>${esc(p.it.hora)}</b>${tz !== p.d.tz || tz !== D.dias[hojeIdx()].tz ? ` (${esc(horaDoFuso(tz))})` : ''}</div>
-      ${l ? `<div class="acoes">${botaoIr(l)}</div>` : ''}
+      <div class="proximo-topo"><span class="proximo-rotulo">Próximo</span><span class="proximo-ic">${icTipo(p.it.tipo)}</span></div>
+      <p class="proximo-quando">${contagem(p.ms)}</p>
+      <p class="proximo-titulo">${esc(p.it.titulo)}</p>
+      <p class="proximo-hora">${p.amanha ? 'amanhã, ' : ''}às <b>${esc(p.it.hora)}</b>${tz !== p.d.tz || tz !== D.dias[hojeIdx()].tz ? ` (${esc(horaDoFuso(tz))})` : ''}</p>
+      ${l ? `<div class="acoes">${botaoIr(l, 'claro')}</div>` : ''}
     </section>`;
   }
 
@@ -447,24 +444,30 @@
     }
     if (!grupos.length) return '';
     const total = grupos.reduce((s, g) => s + g.itens.length, 0);
-    const grupoHTML = (g) => `<h3 class="sub-grupo">${esc(dataMedia(g.d.data))} · ${esc(g.d.titulo || '')}</h3><ul class="lista lista-esq">${g.itens.map((l) => lembreteHTML(l, true)).join('')}</ul>`;
+    const grupoHTML = (g) => `<p class="grupo-data">${esc(dataMedia(g.d.data))} · ${esc(g.d.titulo || '')}</p><ul class="linhas">${g.itens.map((l) => lembreteHTML(l, true)).join('')}</ul>`;
     // Os 2 dias mais recentes ficam abertos; os mais antigos, recolhidos (com a contagem à vista).
     const antigos = grupos.slice(0, -2);
     const recentes = grupos.slice(-2);
     const nAntigos = antigos.reduce((s, g) => s + g.itens.length, 0);
-    return `<section class="secao pendentes" id="pendentes">
-      <h2>⏮ Ficou pendente <span class="contador">${total}</span></h2>
-      <p class="dica">Lembretes de dias anteriores que você não marcou.</p>
-      ${antigos.length ? `<details class="mais-antigos"><summary>+ ${nAntigos} ${nAntigos === 1 ? 'lembrete' : 'lembretes'} de ${esc(dataCurta(antigos[0].d.data))} a ${esc(dataCurta(antigos[antigos.length - 1].d.data))}</summary>${antigos.map(grupoHTML).join('')}</details>` : ''}
-      ${recentes.map(grupoHTML).join('')}
+    return `<section class="secao" id="pendentes">
+      ${secaoCab('Ficou pendente', total, 'aten')}
+      <p class="secao-sub">Lembretes de dias anteriores que você não marcou.</p>
+      <div class="cartao cartao-lista">
+        ${antigos.length ? `<details class="mais-antigos"><summary><span>Mais ${nAntigos} ${antigos.length === 1 ? `de ${esc(dataCurta(antigos[0].d.data))}` : `de ${esc(dataCurta(antigos[0].d.data))} a ${esc(dataCurta(antigos[antigos.length - 1].d.data))}`}</span>${ic('baixo')}</summary>${antigos.map(grupoHTML).join('')}</details>` : ''}
+        ${recentes.map(grupoHTML).join('')}
+      </div>
     </section>`;
+  }
+
+  function dadosLista(linhas, telefone) {
+    return `<dl class="dados-lista">${linhas.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${telefone ? `<div><dt>Telefone</dt><dd>${linkTel(telefone)}</dd></div>` : ''}</dl>`;
   }
 
   function dormirHTML(dia) {
     const h = objeto(D.hospedagens[dia.dormir]);
-    const titulo = '<h2>🛏️ Onde durmo hoje</h2>';
+    const titulo = secaoCab('Onde durmo hoje');
     if (!dia.dormir || !D.hospedagens[dia.dormir]) {
-      return `<section class="secao">${titulo}<div class="card">${esc(dia.dormirNota || 'Sem hospedagem registrada para esta noite.')}</div></section>`;
+      return `<section class="secao">${titulo}<div class="cartao"><div class="cartao-cab"><span class="circulo-ic">${ic('lua')}</span><p class="cartao-texto">${esc(dia.dormirNota || 'Sem hospedagem registrada para esta noite.')}</p></div></div></section>`;
     }
     const l = lugar(h.lugar) || {};
     const selos = [];
@@ -479,16 +482,11 @@
       ['Check-in', h.checkin], ['Check-out', h.checkout], ['Quarto', h.quarto], ['Reserva', h.reserva],
       ['Pagamento', h.pagamento], ['Cancelar', h.cancelamento],
     ].filter(([, v]) => v);
-    const telefone = h.telefone || l.telefone;
-    return `<section class="secao">${titulo}<div class="card">
-      <div class="hosp-nome">${esc(h.nome || l.nome || dia.dormir)}</div>
-      ${l.endereco ? `<div class="lugar-end">${esc(l.endereco)}</div>` : ''}
-      ${l.confianca === 'baixa' ? '<div class="aviso-end">⚠︎ endereço a confirmar</div>' : ''}
+    return `<section class="secao">${titulo}<div class="cartao">
+      <div class="cartao-cab"><span class="circulo-ic">${ic('hospedagem')}</span><div><p class="cartao-titulo">${esc(h.nome || l.nome || dia.dormir)}</p>${l.endereco ? `<p class="cartao-sub">${esc(l.endereco)}</p>` : ''}</div></div>
+      ${l.confianca === 'baixa' ? `<p class="aviso-end">${ic('alerta')}endereço a confirmar</p>` : ''}
       ${selos.length ? `<div class="meta">${selos.join('')}</div>` : ''}
-      <dl class="dados-lista">
-        ${linhas.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}
-        ${telefone ? `<dt>Telefone</dt><dd>${linkTel(telefone)}</dd>` : ''}
-      </dl>
+      ${dadosLista(linhas, h.telefone || l.telefone)}
       ${h.notas ? `<p class="nota">${esc(h.notas)}</p>` : ''}
       ${dia.dormirNota ? `<p class="nota">${esc(dia.dormirNota)}</p>` : ''}
       ${l.nome || l.mapsQuery || l.coords ? `<div class="acoes">${botaoIr(l)}${linkAlternativo(l)}</div>` : ''}
@@ -499,10 +497,10 @@
     const itens = lugaresDaRegiao(dia, tipo);
     const temItem = dia.agenda.some((it) => it.tipo === (tipo === 'explorar' ? 'livre' : 'refeicao'));
     if (!itens.length && !temItem) return '';
-    const nome = nomeCurtoRegiao(dia.regiao);
-    const titulo = tipo === 'explorar' ? `🧭 Explorar em ${esc(nome)}` : `🍽️ Onde comer em ${esc(nome)}`;
-    return `<section class="secao" id="sec-${tipo}"><h2>${titulo}${itens.length ? ` <span class="contador">${itens.length}</span>` : ''}</h2>
-      ${itens.length ? `<ul class="lista">${itens.map((x) => lugarHTML(x.id, x.l)).join('')}</ul>` : `<p class="vazio">${MSG_VAZIA[tipo]}</p>`}
+    return `<section class="secao" id="sec-${tipo}">
+      ${secaoCab(tipo === 'explorar' ? 'Explorar' : 'Onde comer', itens.length || '')}
+      <p class="secao-sub">${esc(nomeCurtoRegiao(dia.regiao))}</p>
+      ${itens.length ? `<ul class="lugares">${itens.map((x) => lugarHTML(x.id, x.l)).join('')}</ul>` : `<p class="vazio">${MSG_VAZIA[tipo]}</p>`}
     </section>`;
   }
 
@@ -512,36 +510,38 @@
     if (!dia) return '<p class="vazio">Nenhum dia no roteiro.</p>';
     const ehHoje = sel === hojeIdx();
     const faixas = [];
-    if (HOJE_FORCADO) faixas.push(`<div class="faixa-info">Simulação: hoje = ${esc(dataCurta(HOJE_FORCADO))}${AGORA_FORCADO ? ` às ${esc(AGORA_FORCADO)}` : ''} · <a href="./">sair</a></div>`);
-    if (sit.fase === 'antes') faixas.push(`<div class="faixa-info destaque">${sit.faltam === 1 ? 'Falta 1 dia' : `Faltam ${sit.faltam} dias`} para a viagem ✈️</div>`);
-    if (sit.fase === 'depois') faixas.push('<div class="faixa-info">A viagem terminou. Bem-vindo de volta! 🏠</div>');
-    if (fonte.origem === 'cache') faixas.push(`<div class="faixa-info">📴 Sem internet · usando o roteiro salvo${D.meta.atualizadoEm ? ` (dados de ${esc(dataCurta(D.meta.atualizadoEm))})` : ''}</div>`);
+    if (sit.fase === 'antes') faixas.push(`<div class="faixa-preta">${ic('voo')}<span>${sit.faltam === 1 ? 'Falta 1 dia' : `Faltam ${sit.faltam} dias`} para a viagem</span></div>`);
+    if (sit.fase === 'depois') faixas.push(`<div class="faixa-preta">${ic('check')}<span>A viagem terminou. Bem-vindo de volta!</span></div>`);
+    if (fonte.origem === 'cache') faixas.push(`<div class="faixa-info aten">${ic('semrede')}<span>Sem internet · usando o roteiro salvo${D.meta.atualizadoEm ? ` (dados de ${esc(dataCurta(D.meta.atualizadoEm))})` : ''}</span></div>`);
+    if (HOJE_FORCADO) faixas.push(`<div class="faixa-info">${ic('calendario')}<span>Simulação: hoje = ${esc(dataCurta(HOJE_FORCADO))}${AGORA_FORCADO ? ` às ${esc(AGORA_FORCADO)}` : ''} · <a href="./">sair</a></span></div>`);
+    const nLemb = dia.lembretes.length;
 
     return `
-      <header>
-        <div class="nav-dia">
-          <button class="seta" data-acao="anterior" aria-label="Dia anterior" ${sel === 0 ? 'disabled' : ''}>‹</button>
-          <div class="titulo-dia">
-            ${rotuloRelativo(sel)}
-            <h1>${esc(tituloData(dia.data))}</h1>
-            <p class="sub reg" style="${estiloReg(dia.regiao)}"><span class="ponto"></span>Dia ${sel + 1} de ${D.dias.length} · ${esc(regiao(dia.regiao).nome)}</p>
+      <header class="topo">
+        <div class="topo-linha">
+          <p class="contexto" style="${estiloReg(dia.regiao)}"><span class="ponto-reg"></span>Dia ${sel + 1} de ${D.dias.length} · ${esc(nomeCurtoRegiao(dia.regiao))}</p>
+          <div class="topo-acoes">
+            ${!ehHoje && hojeIdx() >= 0 ? `<button class="pilula" data-acao="hoje">${ic('hoje')}Hoje</button>` : ''}
+            <button class="redondo" data-acao="anterior" aria-label="Dia anterior" ${sel === 0 ? 'disabled' : ''}>${ic('voltar')}</button>
+            <button class="redondo" data-acao="proximo" aria-label="Próximo dia" ${sel === D.dias.length - 1 ? 'disabled' : ''}>${ic('avancar')}</button>
           </div>
-          <button class="seta" data-acao="proximo" aria-label="Próximo dia" ${sel === D.dias.length - 1 ? 'disabled' : ''}>›</button>
         </div>
+        ${rotuloRelativo(sel)}
+        <h1 class="display">${esc(tituloData(dia.data))}</h1>
         ${dia.titulo ? `<p class="titulo-roteiro">${esc(dia.titulo)}</p>` : ''}
-        ${!ehHoje && hojeIdx() >= 0 ? '<div class="linha-hoje"><button class="btn" data-acao="hoje">↩ Voltar para hoje</button></div>' : ''}
+        <p class="relogio-linha">${relogioHTML(dia)}</p>
       </header>
       ${faixaDias()}
-      <div class="relogio-linha">${relogioHTML(dia)}</div>
-      ${faixas.join('')}
+      ${faixas.length ? `<div class="faixas">${faixas.join('')}</div>` : ''}
       ${alertasHTML(dia)}
       ${ehHoje ? `<div id="proximo">${proximoHTML()}</div>` : ''}
       ${ehHoje ? pendentesHTML() : ''}
-      <section class="secao"><h2>📋 Agenda</h2>
+      <section class="secao">
+        ${secaoCab('Agenda', dia.agenda.length || '')}
         ${dia.agenda.length ? `<ol class="linha-tempo">${dia.agenda.map((it) => itemAgendaHTML(it, dia)).join('')}</ol>` : '<p class="vazio">Nada programado.</p>'}
-        ${dia.nota ? `<p class="nota-dia">📝 ${esc(dia.nota)}</p>` : ''}
+        ${dia.nota ? `<p class="nota-dia">${ic('nota')}<span>${esc(dia.nota)}</span></p>` : ''}
       </section>
-      ${dia.lembretes.length ? `<section class="secao"><h2>🧠 Não esquecer</h2><ul class="lista lista-esq">${dia.lembretes.map((l) => lembreteHTML(l)).join('')}</ul></section>` : ''}
+      ${nLemb ? `<section class="secao">${secaoCab('Não esquecer', nLemb)}<ul class="cartao cartao-lista linhas">${dia.lembretes.map((l) => lembreteHTML(l)).join('')}</ul></section>` : ''}
       ${dormirHTML(dia)}
       ${secaoLugaresHTML(dia, 'explorar')}
       ${secaoLugaresHTML(dia, 'restaurantes')}`;
@@ -558,49 +558,56 @@
     });
     const primeiro = D.dias[0];
     const fim = D.dias[D.dias.length - 1];
-    return `<h1 class="titulo-aba">Roteiro</h1>
-      ${primeiro ? `<p class="sub-aba">${D.dias.length} dias · ${esc(dataCurta(primeiro.data))} a ${esc(dataCurta(fim.data))}</p>` : ''}
+    return `<header class="topo-aba"><h1 class="display">Roteiro</h1>
+      ${primeiro ? `<p class="sub-aba">${D.dias.length} dias · ${esc(dataCurta(primeiro.data))} a ${esc(dataCurta(fim.data))}</p>` : ''}</header>
       ${grupos.map((g) => {
         const a = g.dias[0].d.data;
         const b = g.dias[g.dias.length - 1].d.data;
-        return `<section class="grupo-reg reg" style="${estiloReg(g.regiao)}">
-          <h2 class="cab-reg"><span>${esc(regiao(g.regiao).nome)}</span><small>${esc(a === b ? dataCurta(a) : `${dataCurta(a)} – ${dataCurta(b)}`)}</small></h2>
-          <ul class="dias-reg">${g.dias.map(({ d, i }) => {
+        return `<section class="grupo-reg" style="${estiloReg(g.regiao)}">
+          <div class="grupo-cab"><span class="ponto-reg"></span><h2>${esc(regiao(g.regiao).nome)}</h2><span class="grupo-datas">${esc(a === b ? dataCurta(a) : `${dataCurta(a)} – ${dataCurta(b)}`)}</span></div>
+          <ul class="cartao dias-reg">${g.dias.map(({ d, i }) => {
             const p = partesData(d.data);
             const { feitos, total } = progressoDia(d);
             const hosp = objeto(D.hospedagens[d.dormir]);
             const dormir = d.dormir && hosp.nome ? hosp.nome : (d.dormirNota || '—');
             return `<li><button class="linha-dia ${h >= 0 && i < h ? 'passado' : ''} ${i === h ? 'hoje' : ''}" data-acao="abrir-dia" data-i="${i}">
               <span class="ld-data"><span class="ld-sem">${SEMANA_C[p.sem]}</span><span class="ld-num">${p.d}</span><span class="ld-mes">${MESES_C[p.m - 1]}</span></span>
-              <span><span class="ld-titulo">${esc(d.titulo || '')}${i === h ? '<span class="ld-hoje">HOJE</span>' : ''}</span><span class="ld-dormir">🛏️ ${esc(dormir)}</span></span>
-              <span class="ld-prog ${total && feitos === total ? 'completo' : ''}" data-prog-dia="${i}">${total ? `${feitos}/${total}` : ''}</span>
+              <span class="ld-corpo"><span class="ld-titulo">${esc(d.titulo || '')}</span><span class="ld-dormir">${ic('hospedagem')}<span>${esc(dormir)}</span></span></span>
+              <span class="ld-fim">${i === h ? '<span class="ld-hoje">Hoje</span>' : ''}<span class="ld-prog ${total && feitos === total ? 'completo' : ''}" data-prog-dia="${i}">${total ? `${feitos}/${total}` : ''}</span></span>
             </button></li>`;
           }).join('')}</ul></section>`;
       }).join('')}`;
   }
 
   // ---------------------------------------------------------------- aba Checklist
+  const itensChecklist = (g) => lista(g.itens).filter((x) => x && x.id);
+  const pct = (f, t) => (t ? Math.round((f / t) * 100) : 0);
+
   function renderChecklist() {
-    const todos = D.checklist.flatMap((g) => lista(g.itens).filter((x) => x && x.id));
+    const todos = D.checklist.flatMap(itensChecklist);
     const feitos = todos.filter((x) => feito(x.id)).length;
-    return `<h1 class="titulo-aba">Checklist</h1>
-      <p class="sub-aba" data-prog-checklist>${feitos} de ${todos.length} marcados</p>
-      <label class="interruptor"><span>Ocultar itens marcados</span><input type="checkbox" id="ocultar-feitos" ${estado.prefs.ocultarFeitos ? 'checked' : ''}></label>
+    return `<header class="topo-aba"><h1 class="display">Checklist</h1><p class="sub-aba">Documentos, dinheiro e o que levar.</p></header>
+      <div class="cartao resumo">
+        <p class="resumo-num"><b data-prog-num>${feitos}</b> de ${todos.length}</p>
+        <p class="resumo-rot">itens marcados</p>
+        <div class="barra"><span data-barra-total style="width:${pct(feitos, todos.length)}%"></span></div>
+      </div>
+      <label class="cartao interruptor"><span>Ocultar itens marcados</span><input type="checkbox" id="ocultar-feitos" ${estado.prefs.ocultarFeitos ? 'checked' : ''}></label>
       <div class="${estado.prefs.ocultarFeitos ? 'ocultar-feitos' : ''}" id="checklist">
       ${D.checklist.map((g, gi) => {
-        const itens = lista(g.itens).filter((x) => x && x.id);
+        const itens = itensChecklist(g);
         const f = itens.filter((x) => feito(x.id)).length;
         return `<section class="secao ${f === itens.length ? 'grupo-completo' : ''}" data-grupo="${gi}">
-          <h2>${esc(g.grupo || 'Itens')} <span class="contador" data-prog-grupo="${gi}">${f}/${itens.length}</span></h2>
-          <div class="barra" aria-hidden="true"><span data-barra-grupo="${gi}" style="width:${itens.length ? Math.round((f / itens.length) * 100) : 0}%"></span></div>
-          <p class="tudo-feito">✓ Tudo marcado</p>
-          <ul class="lista lista-esq">${itens.map((it) => {
+          ${secaoCab(esc(g.grupo || 'Itens'), `<span data-prog-grupo="${gi}">${f}/${itens.length}</span>`)}
+          <div class="barra fina" aria-hidden="true"><span data-barra-grupo="${gi}" style="width:${pct(f, itens.length)}%"></span></div>
+          <p class="tudo-feito">${ic('check')}Tudo marcado</p>
+          <ul class="cartao cartao-lista linhas">${itens.map((it) => {
             const sug = it.origem === 'claude';
-            return `<li class="item ${sug ? 'sugestao' : ''} ${feito(it.id) ? 'feito' : ''}" data-item="${esc(it.id)}">
+            return `<li class="linha ${sug ? 'sugestao' : ''} ${feito(it.id) ? 'feito' : ''}" data-item="${esc(it.id)}">
               ${caixaCheck(it.id, it.texto)}
-              <div class="col-corpo"><div class="item-titulo">${esc(it.texto)}</div>
-                ${it.nota ? `<div class="nota">${esc(it.nota)}</div>` : ''}
-                ${sug ? '<div class="meta"><span class="tag-sugestao">sugestão</span></div>' : ''}</div>
+              <div class="linha-corpo"><p class="linha-titulo">${esc(it.texto)}</p>
+                ${it.nota ? `<p class="linha-detalhe">${esc(it.nota)}</p>` : ''}
+                ${sug ? `<div class="meta"><span class="selo sug">${ic('estrela')}sugestão</span></div>` : ''}</div>
             </li>`;
           }).join('')}</ul></section>`;
       }).join('')}</div>`;
@@ -608,116 +615,118 @@
 
   // ---------------------------------------------------------------- aba Info
   const instalado = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  function rotuloVoo(id) {
+    const s = String(id || 'Voo').replace(/-/g, ' ');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  const STATUS_OK = ['resolvida', 'feita', 'ok', 'confirmado'];
 
   function renderInfo() {
     const meta = D.meta;
-    const nVoos = D.voos.length;
     const hospedagens = Object.entries(D.hospedagens)
       .map(([id, h]) => ({ id, h: objeto(h) }))
       .sort((a, b) => String(a.h.entrada || '').localeCompare(String(b.h.entrada || '')));
-    const nEventos = contarEventosICS();
+    const nEventos = eventosICS().length;
     const nChecks = Object.keys(estado.checks).length;
     const legenda = objeto(meta.legendaConfianca);
     const fusos = objeto(meta.fusos);
-    const ROT_STATUS = { aberta: 'aberta', aguardando: 'aguardando', monitorando: 'monitorando', resolvida: 'resolvida', feita: 'feita', ok: 'ok' };
+    const aeroporto = (codigo, hora, tz, fim) => `<div class="aero${fim ? ' fim' : ''}"><span class="iata">${esc(codigo || '—')}</span><span class="hora-v">${esc(hora || '—')}</span>${tz ? `<span class="fuso ${tz !== D.tzPrincipal ? 'diferente' : ''}">${esc(nomeFuso(tz))}</span>` : ''}</div>`;
 
-    return `<h1 class="titulo-aba">Info</h1>
-      <div class="card aviso-ios">
-        <b>📱 Use sempre pelo ícone na tela de início.</b>
-        <p class="nota">No iPhone, o app instalado guarda os checks separado do Safari. ${instalado() ? 'Você está no app instalado. ✓' : 'Para instalar: Safari → Compartilhar → “Adicionar à Tela de Início”.'}</p>
-      </div>
+    return `<header class="topo-aba"><h1 class="display">Info</h1><p class="sub-aba">Voos, hospedagens, pendências e ajustes.</p></header>
+      <div class="cartao"><div class="cartao-cab"><span class="circulo-ic">${ic('info')}</span><div>
+        <p class="cartao-titulo">Use sempre pelo ícone</p>
+        <p class="cartao-sub">No iPhone, o app instalado guarda os checks separado do Safari. ${instalado() ? 'Você está no app instalado.' : 'Para instalar: Safari → Compartilhar → “Adicionar à Tela de Início”.'}</p>
+      </div></div></div>
 
-      ${nVoos ? `<section class="secao"><h2>✈️ Voos</h2><div class="grade-cards">${D.voos.map((v) => `
-        <article class="card">
-          <div class="cab-card"><strong>${esc(rotuloVoo(v.id))}${v.data ? ` · ${esc(dataMedia(v.data))}` : ''}</strong>${v.reserva ? `<span>reserva <b>${esc(v.reserva)}</b></span>` : ''}</div>
+      ${D.voos.length ? `<section class="secao">${secaoCab('Voos')}<div class="pilha">${D.voos.map((v) => `
+        <article class="cartao voo">
+          <div class="voo-cab"><div><p class="cartao-titulo">${esc(rotuloVoo(v.id))}</p>${v.data ? `<p class="cartao-sub">${esc(tituloData(v.data))}</p>` : ''}</div>
+            ${v.reserva ? `<div class="reserva"><span class="rotulo">Reserva</span><span class="codigo">${esc(v.reserva)}</span></div>` : ''}</div>
           ${lista(v.trechos).map((t) => `<div class="trecho">
-            <div class="trecho-voo">${esc(t.voo || '')} · ${esc(t.de || '')} → ${esc(t.para || '')}</div>
-            <div class="trecho-horas">
-              <span>Sai <b>${esc(t.partida || '—')}</b> ${t.tzPartida ? `<span class="fuso ${t.tzPartida !== D.tzPrincipal ? 'diferente' : ''}">${esc(horaDoFuso(t.tzPartida))}</span>` : ''}</span>
-              <span>Chega <b>${esc(t.chegada || '—')}</b> ${t.tzChegada ? `<span class="fuso ${t.tzChegada !== D.tzPrincipal ? 'diferente' : ''}">${esc(horaDoFuso(t.tzChegada))}</span>` : ''}</span>
-            </div>
-            ${t.aviao ? `<div class="nota">${esc(t.aviao)}</div>` : ''}
-            ${t.alerta ? `<div class="alerta risco" style="margin-top:8px"><span aria-hidden="true">⛔</span><div>${esc(t.alerta)}</div></div>` : ''}
+            <div class="trecho-rota">${aeroporto(t.de, t.partida, t.tzPartida)}<div class="trecho-linha" aria-hidden="true"><span></span>${ic('voo')}<span></span></div>${aeroporto(t.para, t.chegada, t.tzChegada, true)}</div>
+            <p class="trecho-info">${esc(t.voo || '')}${t.aviao ? ` · ${esc(t.aviao)}` : ''}</p>
+            ${t.alerta ? `<div class="alerta risco"><span class="alerta-ic">${ic('risco')}</span><div><p>${esc(t.alerta)}</p></div></div>` : ''}
           </div>`).join('')}
           ${v.notas ? `<p class="nota">${esc(v.notas)}</p>` : ''}
         </article>`).join('')}</div></section>` : ''}
 
-      ${hospedagens.length ? `<section class="secao"><h2>🛏️ Hospedagens</h2><div class="grade-cards">${hospedagens.map(({ id, h }) => {
+      ${hospedagens.length ? `<section class="secao">${secaoCab('Hospedagens', hospedagens.length)}<div class="pilha">${hospedagens.map(({ id, h }) => {
         const l = lugar(h.lugar) || {};
         const noites = h.entrada && h.saida ? diasEntre(h.entrada, h.saida) : null;
         const linhas = [['Check-in', h.checkin], ['Check-out', h.checkout], ['Quarto', h.quarto], ['Reserva', h.reserva], ['Pagamento', h.pagamento], ['Cancelar', h.cancelamento]].filter(([, x]) => x);
-        const tel = h.telefone || l.telefone;
-        return `<article class="card">
-          <div class="cab-card"><strong>${esc(h.nome || id)}</strong>${h.status ? `<span class="selo ${h.status === 'confirmado' ? 'ok' : 'a-definir'}">${esc(h.status)}</span>` : ''}</div>
-          ${h.entrada ? `<div><b>${esc(dataMedia(h.entrada))}</b> → <b>${esc(h.saida ? dataMedia(h.saida) : '?')}</b>${noites ? ` · ${noites} ${noites === 1 ? 'noite' : 'noites'}` : ''}</div>` : ''}
-          ${l.endereco ? `<div class="lugar-end">${esc(l.endereco)}</div>` : ''}
-          <dl class="dados-lista">${linhas.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join('')}${tel ? `<dt>Telefone</dt><dd>${linkTel(tel)}</dd>` : ''}</dl>
+        return `<article class="cartao">
+          <div class="cartao-cab"><span class="circulo-ic">${ic('hospedagem')}</span><div class="cartao-cab-texto">
+            <p class="cartao-titulo">${esc(h.nome || id)}</p>
+            ${h.entrada ? `<p class="cartao-sub">${esc(dataMedia(h.entrada))} → ${esc(h.saida ? dataMedia(h.saida) : '?')}${noites ? ` · ${noites} ${noites === 1 ? 'noite' : 'noites'}` : ''}</p>` : ''}
+          </div>${h.status ? `<span class="selo ${STATUS_OK.includes(h.status) ? 'ok' : 'a-definir'}">${esc(h.status)}</span>` : ''}</div>
+          ${l.endereco ? `<p class="lugar-end">${esc(l.endereco)}</p>` : ''}
+          ${dadosLista(linhas, h.telefone || l.telefone)}
           ${h.notas ? `<p class="nota">${esc(h.notas)}</p>` : ''}
           ${l.nome ? `<div class="acoes">${botaoIr(l)}${linkAlternativo(l)}</div>` : ''}
         </article>`;
       }).join('')}</div></section>` : ''}
 
-      ${D.pendencias.length ? `<section class="secao"><h2>📌 Pendências <span class="contador">${D.pendencias.length}</span></h2><div class="grade-cards">${D.pendencias.map((p) => `
-        <article class="card pend">
-          <div class="pend-meta">${p.status ? `<span class="selo ${esc(['resolvida', 'feita', 'ok'].includes(p.status) ? 'ok' : p.status)}">${esc(ROT_STATUS[p.status] || p.status)}</span>` : ''}${p.prazo ? `<span class="selo">prazo: ${esc(p.prazo)}</span>` : ''}</div>
-          <div class="item-titulo">${esc(p.texto)}</div>
-          ${p.acao ? `<div class="pend-acao">→ ${esc(p.acao)}</div>` : ''}
-        </article>`).join('')}</div></section>` : ''}
+      ${D.pendencias.length ? `<section class="secao">${secaoCab('Pendências', D.pendencias.length)}<ul class="cartao cartao-lista linhas">${D.pendencias.map((p) => `
+        <li class="linha pend"><div class="linha-corpo">
+          <div class="meta">${p.status ? `<span class="selo ${esc(STATUS_OK.includes(p.status) ? 'ok' : p.status)}">${esc(p.status)}</span>` : ''}${p.prazo ? `<span class="selo">${ic('relogio')}${esc(p.prazo)}</span>` : ''}</div>
+          <p class="linha-titulo">${esc(p.texto)}</p>
+          ${p.acao ? `<p class="linha-detalhe">${esc(p.acao)}</p>` : ''}
+        </div></li>`).join('')}</ul></section>` : ''}
 
-      <section class="secao" id="sec-ics"><h2>🔔 Alarmes no Calendário</h2>
-        <div class="card">
-          <p>Gera um arquivo com <b>${nEventos} eventos</b>: os compromissos com hora (alarme 30 min antes) e os lembretes com 🔔 (alarme na hora). O Calendário do iPhone toca mesmo sem internet e com o celular bloqueado.</p>
-          <div class="botoes"><button class="btn" data-acao="ics">Adicionar alarmes ao Calendário do iPhone</button></div>
-          <p class="nota" style="margin-top:10px">Não abriu nada? <button class="link-alt" data-acao="ics-compartilhar" style="border:0;background:none;text-decoration:underline">compartilhar o arquivo</button> ou <a class="link-alt" href="./?ics=1" target="_blank" rel="noopener">abrir no Safari</a> (lá pode pedir a senha).</p>
-          <p class="nota">Dica: ao importar, escolha um calendário só da viagem. Se o roteiro mudar, importe de novo.</p>
+      <section class="secao" id="sec-ics">${secaoCab('Alarmes no Calendário')}
+        <div class="cartao">
+          <div class="cartao-cab"><span class="circulo-ic">${ic('sino')}</span><div>
+            <p class="cartao-titulo">${nEventos} eventos</p>
+            <p class="cartao-sub">Compromissos com hora (alarme 30 min antes) e lembretes com alarme (na hora). O Calendário toca mesmo sem internet e com o celular bloqueado.</p>
+          </div></div>
+          <button class="btn btn-largo" data-acao="ics">${ic('calendario')}Adicionar ao Calendário do iPhone</button>
+          <p class="nota">Não abriu nada? <button class="link-alt" data-acao="ics-compartilhar">compartilhar o arquivo</button> ou <a class="link-alt" href="./?ics=1" target="_blank" rel="noopener">abrir no Safari</a> (lá pode pedir a senha). Dica: importe num calendário só da viagem.</p>
         </div>
       </section>
 
-      <section class="secao"><h2>💾 Backup dos checks</h2>
-        <div class="card">
-          <p><b>${nChecks}</b> ${nChecks === 1 ? 'item marcado' : 'itens marcados'} neste aparelho. Os checks ficam só aqui; faça um backup de vez em quando.</p>
+      <section class="secao">${secaoCab('Backup dos checks')}
+        <div class="cartao">
+          <div class="cartao-cab"><span class="circulo-ic">${ic('baixar')}</span><div>
+            <p class="cartao-titulo">${nChecks} ${nChecks === 1 ? 'item marcado' : 'itens marcados'}</p>
+            <p class="cartao-sub">Os checks ficam só neste aparelho. Faça um backup de vez em quando.</p>
+          </div></div>
           <div class="botoes">
-            <button class="btn" data-acao="exportar">Exportar backup</button>
-            <label class="btn btn-sec">Importar backup<input type="file" accept=".json,application/json" id="arquivo-backup" hidden></label>
+            <button class="btn" data-acao="exportar">${ic('baixar')}Exportar</button>
+            <label class="btn btn-sec">${ic('enviar')}Importar<input type="file" accept=".json,application/json" id="arquivo-backup" hidden></label>
           </div>
         </div>
       </section>
 
-      <section class="secao"><h2>🗺️ Botão “Ir” abre no</h2>
-        <div class="opcoes">
-          <label class="opcao"><input type="radio" name="mapas" value="google" ${estado.prefs.mapas === 'google' ? 'checked' : ''}> Google Maps (recomendado)</label>
-          <label class="opcao"><input type="radio" name="mapas" value="apple" ${estado.prefs.mapas === 'apple' ? 'checked' : ''}> Apple Maps</label>
+      <section class="secao">${secaoCab('Botão “Ir” abre no')}
+        <div class="segmentado" role="radiogroup" aria-label="Aplicativo de mapas">
+          <label><input type="radio" name="mapas" value="google" ${estado.prefs.mapas === 'google' ? 'checked' : ''}><span>Google Maps</span></label>
+          <label><input type="radio" name="mapas" value="apple" ${estado.prefs.mapas === 'apple' ? 'checked' : ''}><span>Apple Maps</span></label>
         </div>
       </section>
 
-      <section class="secao"><h2>🔄 Dados</h2>
-        <div class="card">
-          <dl class="dados-lista" style="margin-top:0">
-            ${meta.atualizadoEm ? `<dt>Roteiro</dt><dd>dados de ${esc(dataCurta(meta.atualizadoEm))}/${esc(String(meta.atualizadoEm).slice(0, 4))}${meta.versaoDados != null ? ` · versão ${esc(meta.versaoDados)}` : ''}</dd>` : ''}
-            ${fonte.publicadoEm ? `<dt>Publicado</dt><dd>${esc(new Date(fonte.publicadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</dd>` : ''}
-            <dt>Origem</dt><dd>${fonte.origem === 'cache' ? '📴 cópia salva no aparelho (sem internet)' : '🌐 baixado da internet agora'}</dd>
-            <dt>App</dt><dd>versão ${VERSAO_APP}</dd>
+      <section class="secao">${secaoCab('Dados')}
+        <div class="cartao">
+          <dl class="dados-lista sem-borda">
+            ${meta.atualizadoEm ? `<div><dt>Roteiro</dt><dd>dados de ${esc(dataCurta(meta.atualizadoEm))}/${esc(String(meta.atualizadoEm).slice(0, 4))}${meta.versaoDados != null ? ` · versão ${esc(meta.versaoDados)}` : ''}</dd></div>` : ''}
+            ${fonte.publicadoEm ? `<div><dt>Publicado</dt><dd>${esc(new Date(fonte.publicadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</dd></div>` : ''}
+            <div><dt>Origem</dt><dd>${fonte.origem === 'cache' ? 'cópia salva no aparelho (sem internet)' : 'baixado da internet agora'}</dd></div>
+            <div><dt>App</dt><dd>versão ${VERSAO_APP}</dd></div>
           </dl>
           <div class="botoes">
-            <button class="btn" data-acao="atualizar">Buscar atualização</button>
-            <button class="btn btn-sec" data-acao="trocar-senha">Trocar senha</button>
+            <button class="btn" data-acao="atualizar">${ic('atualizar')}Buscar atualização</button>
+            <button class="btn btn-sec" data-acao="trocar-senha">${ic('chave')}Trocar senha</button>
           </div>
         </div>
       </section>
 
-      ${Object.keys(legenda).length ? `<section class="secao"><h2>🎯 Confiança das informações</h2><div class="card legenda">
-        ${Object.entries(legenda).map(([k, v]) => `<div><b>${esc(k === 'media' ? 'média' : k)}</b> ${esc(v)}</div>`).join('')}
-        <div class="nota">Lugares com confiança baixa mostram “endereço a confirmar”.</div>
-      </div></section>` : ''}
+      ${Object.keys(legenda).length ? `<section class="secao">${secaoCab('Confiança das informações')}<div class="cartao"><dl class="dados-lista sem-borda">
+        ${Object.entries(legenda).map(([k, v]) => `<div><dt>${esc(k === 'media' ? 'média' : k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
+      </dl><p class="nota">Lugares com confiança baixa mostram “endereço a confirmar”.</p></div></section>` : ''}
 
-      ${Object.keys(fusos).length ? `<section class="secao"><h2>🕒 Fusos</h2><div class="card legenda">
-        ${Object.values(fusos).map((v) => `<div>${esc(v)}</div>`).join('')}
-        <div class="nota">As horas aparecem sempre na hora local de cada lugar.</div>
+      ${Object.keys(fusos).length ? `<section class="secao">${secaoCab('Fusos')}<div class="cartao">
+        <ul class="lista-simples">${Object.values(fusos).map((v) => `<li>${ic('globo')}<span>${esc(v)}</span></li>`).join('')}</ul>
+        <p class="nota">As horas aparecem sempre na hora local de cada lugar.</p>
       </div></section>` : ''}`;
-  }
-  function rotuloVoo(id) {
-    const s = String(id || 'Voo').replace(/-/g, ' ');
-    return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
   // ---------------------------------------------------------------- arquivo .ics (Calendário)
@@ -774,7 +783,6 @@
     }
     return eventos;
   }
-  const contarEventosICS = () => eventosICS().length;
   function gerarICS() {
     const agora = utcICS(Date.now());
     const linhas = [
@@ -847,7 +855,7 @@
       estado = normalizarEstado(b);
       salvarEstado();
       render();
-      avisar('Backup restaurado ✓');
+      avisar('Backup restaurado.');
     };
     leitor.readAsText(arquivo);
   }
@@ -897,35 +905,37 @@
     try { history.replaceState(null, '', url); } catch { /* nada */ }
   }
 
-  // Depois de marcar algo: atualiza contadores e anéis sem redesenhar a tela.
+  // Depois de marcar algo: atualiza contadores e pontos sem redesenhar a tela.
   function atualizarProgresso() {
     D.dias.forEach((d, i) => {
-      const { feitos, total } = progressoDia(d);
-      const pct = total ? Math.round((feitos / total) * 100) : 0;
+      const prog = progressoDia(d);
       const chip = $(`[data-chip="${i}"]`);
       if (chip) {
-        const c = chip.querySelector('.anel-prog');
-        if (c) c.setAttribute('stroke-dasharray', `${pct} 100`);
-        chip.classList.toggle('completo', !!total && feitos === total);
+        chip.classList.remove('completo', 'pendente');
+        const e = estadoProgresso(prog);
+        if (e) chip.classList.add(e);
       }
-      const prog = $(`[data-prog-dia="${i}"]`);
-      if (prog) { prog.textContent = total ? `${feitos}/${total}` : ''; prog.classList.toggle('completo', !!total && feitos === total); }
+      const el = $(`[data-prog-dia="${i}"]`);
+      if (el) { el.textContent = prog.total ? `${prog.feitos}/${prog.total}` : ''; el.classList.toggle('completo', !!prog.total && prog.feitos === prog.total); }
     });
+    let feitosTotal = 0;
+    let total = 0;
     D.checklist.forEach((g, gi) => {
-      const itens = lista(g.itens).filter((x) => x && x.id);
+      const itens = itensChecklist(g);
       const f = itens.filter((x) => feito(x.id)).length;
+      feitosTotal += f;
+      total += itens.length;
       const cont = $(`[data-prog-grupo="${gi}"]`);
       if (cont) cont.textContent = `${f}/${itens.length}`;
       const barra = $(`[data-barra-grupo="${gi}"]`);
-      if (barra) barra.style.width = `${itens.length ? Math.round((f / itens.length) * 100) : 0}%`;
+      if (barra) barra.style.width = `${pct(f, itens.length)}%`;
       const sec = $(`[data-grupo="${gi}"]`);
       if (sec) sec.classList.toggle('grupo-completo', f === itens.length);
     });
-    const geral = $('[data-prog-checklist]');
-    if (geral) {
-      const todos = D.checklist.flatMap((g) => lista(g.itens).filter((x) => x && x.id));
-      geral.textContent = `${todos.filter((x) => feito(x.id)).length} de ${todos.length} marcados`;
-    }
+    const num = $('[data-prog-num]');
+    if (num) num.textContent = String(feitosTotal);
+    const barraTotal = $('[data-barra-total]');
+    if (barraTotal) barraTotal.style.width = `${pct(feitosTotal, total)}%`;
   }
 
   function marcar(id, valor) {
@@ -971,7 +981,7 @@
       else if (acao === 'proximo') irDia(sel + 1);
       else if (acao === 'hoje') irDia(hojeIdx());
       else if (acao === 'ir-dia') irDia(Number(alvo.dataset.i));
-      else if (acao === 'abrir-dia') { const i = Number(alvo.dataset.i); sel = i; irAba('hoje'); }
+      else if (acao === 'abrir-dia') { sel = Number(alvo.dataset.i); irAba('hoje'); }
       else if (acao === 'expandir') {
         const caixa = document.getElementById(alvo.getAttribute('aria-controls'));
         const abrir = alvo.getAttribute('aria-expanded') !== 'true';
@@ -1020,7 +1030,7 @@
     let toque = null;
     const tela = $('#tela');
     tela.addEventListener('touchstart', (e) => {
-      if (aba !== 'hoje' || e.touches.length !== 1 || e.target.closest('.faixa')) { toque = null; return; }
+      if (aba !== 'hoje' || e.touches.length !== 1 || e.target.closest('.semana')) { toque = null; return; }
       toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
     }, { passive: true });
     tela.addEventListener('touchend', (e) => {
@@ -1115,7 +1125,7 @@
       const antes = fonte.origem;
       fonte.origem = 'rede';
       if (manual || antes !== 'rede') rerenderMantendoRolagem();
-      if (manual) avisar('Você já tem a versão mais recente ✓');
+      if (manual) avisar('Você já tem a versão mais recente.');
       return;
     }
     try {
@@ -1128,7 +1138,7 @@
       const mesmo = D.dias.findIndex((d) => d.data === diaAntes);
       sel = mesmo >= 0 ? mesmo : sit.i;
       rerenderMantendoRolagem();
-      avisar('Roteiro atualizado ✓');
+      avisar('Roteiro atualizado.');
     } catch {
       mostrarBloqueio('O roteiro foi atualizado com outra senha. Digite a senha nova.');
     }
@@ -1146,7 +1156,7 @@
   }
 
   function mostrarErroCarregar() {
-    $('#carregando').innerHTML = '<div class="bloqueio-caixa"><p>Não consegui baixar o roteiro.</p><p class="nota">Na primeira vez o app precisa de internet. Depois funciona sem.</p><button class="btn btn-grande" id="tentar-de-novo">Tentar de novo</button></div>';
+    $('#carregando').innerHTML = '<div class="bloqueio-caixa"><p class="cartao-titulo">Não consegui baixar o roteiro.</p><p class="cartao-sub">Na primeira vez o app precisa de internet. Depois funciona sem.</p><button class="btn btn-grande" id="tentar-de-novo">Tentar de novo</button></div>';
     $('#tentar-de-novo').addEventListener('click', () => location.reload());
   }
 

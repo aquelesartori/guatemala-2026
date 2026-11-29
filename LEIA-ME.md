@@ -93,6 +93,7 @@ Abra o endereço do app com `?hoje=AAAA-MM-DD` no fim, por exemplo `…/guatemal
 | `index.html`, `app.css`, `app.js` | O app (HTML, CSS e JavaScript puros, sem pacotes). |
 | `sw.js` | Faz o app abrir sem internet. A versão dele é atualizada sozinha pelo `publicar.mjs`. |
 | `manifest.webmanifest`, `icons/` | Nome e ícone do app na tela de início. |
+| `fonts/` | Fonte Atkinson Hyperlegible (licença livre SIL OFL; o texto da licença está em `fonts/OFL.txt`). Fica dentro do app para funcionar sem internet. |
 | `data.enc.json` | O roteiro criptografado (gerado pelo `publicar.mjs`; não edite à mão). |
 | `scripts/checar-dados.mjs` | Confere o roteiro. |
 | `scripts/publicar.mjs` | Confere, criptografa e publica. |

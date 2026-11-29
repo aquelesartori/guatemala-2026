@@ -7,9 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="format-detection" content="telephone=no">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6f4f1" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f3f3f5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Guatemala">
@@ -22,17 +21,61 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- Ícones (traço de 2 px, desenhados em grade de 24 px). Usados com <svg><use href="#i-nome"/></svg>. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-voo" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+      <symbol id="i-transfer" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16M7.5 16v3M16.5 16v3"/><path d="M8 13h.01M16 13h.01"/></symbol>
+      <symbol id="i-passeio" viewBox="0 0 24 24"><path d="M3 20 9.5 8.5l4 6.5 2.5-4 5 9z"/><path d="m8 11 1.5 1.5L11 11"/></symbol>
+      <symbol id="i-refeicao" viewBox="0 0 24 24"><path d="M6 3v5a2 2 0 0 0 4 0V3M8 3v18"/><path d="M18 21V3c-2.2 1.2-3.5 4-3.5 7.5V14H18"/></symbol>
+      <symbol id="i-livre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+      <symbol id="i-reuniao" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.6A6.5 6.5 0 0 1 21.5 20"/></symbol>
+      <symbol id="i-hospedagem" viewBox="0 0 24 24"><path d="M3 19V5.5M3 15h18v4M21 15v-2.5A3.5 3.5 0 0 0 17.5 9H11v6"/><circle cx="7" cy="11.5" r="2"/></symbol>
+      <symbol id="i-ponto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/></symbol>
+      <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+      <symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="i-ir" viewBox="0 0 24 24"><path d="M3.5 11 20.5 3.5 13 20.5l-2-7.5z"/></symbol>
+      <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-telefone" viewBox="0 0 24 24"><path d="M5.5 3.5h3l2 5-2.5 1.5a11 11 0 0 0 6 6l1.5-2.5 5 2v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3.5 5.5a2 2 0 0 1 2-2z"/></symbol>
+      <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-hoje" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+      <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></symbol>
+      <symbol id="i-lista" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+      <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M10.3 4.2 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></symbol>
+      <symbol id="i-risco" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v5M12 16.5h.01"/></symbol>
+      <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+      <symbol id="i-avancar" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+      <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-semrede" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.8M19 13a10 10 0 0 0-2.5-1.7M2 8.8a15 15 0 0 1 4-2.5M22 8.8A15 15 0 0 0 10.5 5M12 20h.01"/></symbol>
+      <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4.5 20h15"/></symbol>
+      <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4.5 20h15"/></symbol>
+      <symbol id="i-atualizar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+      <symbol id="i-chave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></symbol>
+      <symbol id="i-historico" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-nota" viewBox="0 0 24 24"><path d="M5 3.5h9.5L19 8v12.5H5z"/><path d="M14.5 3.5V8H19M8.5 12.5h7M8.5 16.5h5"/></symbol>
+      <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-preco" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8.5 8.5-8.5 8.5z"/><path d="M8 8h.01"/></symbol>
+      <symbol id="i-externo" viewBox="0 0 24 24"><path d="M7 17 17 7M8.5 7H17v8.5"/></symbol>
+      <symbol id="i-globo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+      <symbol id="i-mala" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="13" rx="3"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2M3.5 13h17"/></symbol>
+      <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><path d="m12 8 1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/></symbol>
+    </defs>
+  </svg>
+
   <div id="carregando" class="carregando" role="status">Abrindo o roteiro…</div>
 
   <div id="bloqueio" class="bloqueio" hidden>
     <form id="form-senha" class="bloqueio-caixa">
-      <img class="bloqueio-icone" src="icons/icon-192.png" alt="" width="96" height="96">
+      <img class="bloqueio-icone" src="icons/icon-192.png" alt="" width="88" height="88">
       <h1>Guatemala 2026–27</h1>
       <p id="bloqueio-msg">Digite a senha do app. Neste aparelho, você só precisa fazer isso uma vez.</p>
       <label for="senha" class="sr">Senha</label>
       <div class="campo-senha">
-        <input id="senha" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
-        <button type="button" id="mostrar-senha" class="btn-olho" aria-label="Mostrar senha">👁</button>
+        <input id="senha" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Senha" required>
+        <button type="button" id="mostrar-senha" class="btn-olho" aria-label="Mostrar senha"><svg class="i" aria-hidden="true"><use href="#i-olho"/></svg></button>
       </div>
       <p id="senha-erro" class="erro" role="alert" hidden></p>
       <button type="submit" class="btn btn-grande">Entrar</button>
@@ -42,22 +85,10 @@
   <div id="app" hidden>
     <main id="tela" tabindex="-1"></main>
     <nav class="abas" aria-label="Seções">
-      <button class="aba" data-aba="hoje">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><circle cx="12" cy="15" r="2.2" fill="currentColor"/></svg>
-        <span>Hoje</span>
-      </button>
-      <button class="aba" data-aba="roteiro">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></svg>
-        <span>Roteiro</span>
-      </button>
-      <button class="aba" data-aba="checklist">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="m8 12 3 3 5-6"/></svg>
-        <span>Checklist</span>
-      </button>
-      <button class="aba" data-aba="info">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/></svg>
-        <span>Info</span>
-      </button>
+      <button class="aba" data-aba="hoje"><svg class="i" aria-hidden="true"><use href="#i-hoje"/></svg><span>Hoje</span></button>
+      <button class="aba" data-aba="roteiro"><svg class="i" aria-hidden="true"><use href="#i-mapa"/></svg><span>Roteiro</span></button>
+      <button class="aba" data-aba="checklist"><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg><span>Checklist</span></button>
+      <button class="aba" data-aba="info"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span>Info</span></button>
     </nav>
   </div>
 
