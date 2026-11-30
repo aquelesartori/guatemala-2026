@@ -99,3 +99,4 @@ Abra o endereço do app com `?hoje=AAAA-MM-DD` no fim, por exemplo `…/guatemal
 | `scripts/publicar.mjs` | Confere, criptografa e publica. |
 | `scripts/cripto.mjs` | A criptografia (a mesma que o app usa no iPhone). |
 | `scripts/gerar-icones.mjs` | Gera os ícones PNG (só se mudar o desenho). |
+| `scripts/gerar-docs.mjs` | Gera `docs/01-roteiro-dia-a-dia.md` a partir do roteiro (fica fora desta pasta; não vai para o GitHub). |
