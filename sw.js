@@ -3,7 +3,7 @@
 // - data.enc.json: primeiro da rede (até 3 s); sem rede, usa a cópia salva.
 // A linha VERSAO é atualizada sozinha pelo scripts/publicar.mjs quando o código muda.
 
-const VERSAO = 'ae98ba182a';
+const VERSAO = '8fcdda97d6';
 const CASCO = `gt-casco-${VERSAO}`;
 const DADOS = 'gt-dados';
 const ARQUIVOS = [

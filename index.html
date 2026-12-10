@@ -93,11 +93,13 @@
   <div id="app" hidden>
     <main id="tela" tabindex="-1"></main>
     <nav class="abas" aria-label="Seções">
-      <button class="aba" data-aba="hoje"><svg class="i" aria-hidden="true"><use href="#i-hoje"/></svg><span>Hoje</span></button>
-      <button class="aba" data-aba="roteiro"><svg class="i" aria-hidden="true"><use href="#i-mapa"/></svg><span>Roteiro</span></button>
-      <button class="aba" data-aba="checklist"><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg><span>Checklist</span></button>
-      <button class="aba aba-sos" data-aba="sos"><svg class="i" aria-hidden="true"><use href="#i-sos"/></svg><span>SOS</span></button>
-      <button class="aba" data-aba="info"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span>Info</span></button>
+      <div class="abas-grupo">
+        <button class="aba" data-aba="hoje"><svg class="i" aria-hidden="true"><use href="#i-hoje"/></svg><span class="sr">Hoje</span></button>
+        <button class="aba" data-aba="roteiro"><svg class="i" aria-hidden="true"><use href="#i-mapa"/></svg><span class="sr">Roteiro</span></button>
+        <button class="aba" data-aba="checklist"><svg class="i" aria-hidden="true"><use href="#i-lista"/></svg><span class="sr">Checklist</span></button>
+        <button class="aba" data-aba="info"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span class="sr">Info</span></button>
+      </div>
+      <button class="aba aba-sos" data-aba="sos"><svg class="i" aria-hidden="true"><use href="#i-sos"/></svg><span class="sr">SOS</span></button>
     </nav>
   </div>
 

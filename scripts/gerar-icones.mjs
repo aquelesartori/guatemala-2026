@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gera os ícones PNG do app (vulcão com fumaça sobre um lago, ao nascer do sol).
+// Gera os ícones PNG do app: vulcão minimalista, branco sobre preto, com três bolinhas de fumaça.
 // Node puro: desenha pixel a pixel com antisserrilhado e grava PNG com node:zlib.
 // Uso: node scripts/gerar-icones.mjs   (só precisa rodar de novo se mudar o desenho)
 
@@ -13,9 +13,8 @@ const PASTA = resolve(dirname(fileURLToPath(import.meta.url)), '../icons');
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mistura = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-const CEU_TOPO = hex('#fde68a');
-const CEU_BAIXO = hex('#f97316');
-const LAGO = hex('#0e7490');
+const FUNDO = hex('#141416');
+const BRANCO = hex('#ffffff');
 
 function dentroPoligono(x, y, pts) {
   let dentro = false;
@@ -28,22 +27,16 @@ function dentroPoligono(x, y, pts) {
 }
 
 // Camadas, de trás para a frente. Coordenadas de 0 a 1 (y para baixo).
+// Cone cortado com a cratera marcada (um "V" raso no topo) e fumaça subindo na diagonal.
 const CAMADAS = [
-  { cor: hex('#fff7d6'), alfa: 0.95, circulo: [0.70, 0.42, 0.12] },
-  { cor: hex('#7c4a2d'), alfa: 1, poligono: [[-0.10, 0.80], [0.16, 0.50], [0.22, 0.50], [0.46, 0.80]] },
-  { cor: hex('#2b211c'), alfa: 1, poligono: [[0.04, 0.80], [0.40, 0.31], [0.53, 0.31], [0.96, 0.80]] },
-  { cor: hex('#1a1411'), alfa: 1, poligono: [[0.49, 0.31], [0.53, 0.31], [0.96, 0.80], [0.66, 0.80]] },
-  { cor: hex('#ef4444'), alfa: 1, poligono: [[0.415, 0.31], [0.515, 0.31], [0.50, 0.335], [0.43, 0.335]] },
-  { cor: hex('#ffffff'), alfa: 0.95, circulo: [0.46, 0.24, 0.06] },
-  { cor: hex('#ffffff'), alfa: 0.95, circulo: [0.53, 0.17, 0.075] },
-  { cor: hex('#ffffff'), alfa: 0.95, circulo: [0.63, 0.11, 0.06] },
-  { cor: LAGO, alfa: 1, retangulo: [-1, 0.80, 2, 2] },
-  { cor: hex('#67e8f9'), alfa: 0.55, retangulo: [0.22, 0.865, 0.78, 0.882] },
-  { cor: hex('#67e8f9'), alfa: 0.4, retangulo: [0.34, 0.925, 0.66, 0.94] },
+  { cor: BRANCO, alfa: 1, poligono: [[0.17, 0.79], [0.405, 0.42], [0.465, 0.42], [0.50, 0.465], [0.535, 0.42], [0.595, 0.42], [0.83, 0.79]] },
+  { cor: BRANCO, alfa: 1, circulo: [0.505, 0.335, 0.034] },
+  { cor: BRANCO, alfa: 1, circulo: [0.565, 0.255, 0.044] },
+  { cor: BRANCO, alfa: 1, circulo: [0.655, 0.19, 0.032] },
 ];
 
 function corNoPonto(x, y) {
-  let cor = mistura(CEU_TOPO, CEU_BAIXO, Math.min(1, Math.max(0, y / 0.8)));
+  let cor = FUNDO;
   for (const c of CAMADAS) {
     let dentro = false;
     if (c.circulo) { const [cx, cy, r] = c.circulo; dentro = (x - cx) ** 2 + (y - cy) ** 2 <= r * r; }
