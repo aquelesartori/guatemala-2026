@@ -6,7 +6,7 @@ Esta pasta (`app/`) é o código do app que fica no iPhone. Ela é a **única** 
 
 ## Como publicar uma atualização do roteiro
 
-1. **Mude o roteiro.** Peça ao Claude (por exemplo: "muda o transfer do dia 26 para 8h"). Ele edita o arquivo `dados/viagem.json`, que fica **fora** desta pasta e nunca vai para o GitHub.
+1. **Mude o roteiro.** Peça ao Claude (por exemplo: "muda o transfer do dia 26 para 8h"). Ele edita o arquivo `dados/viagem.json`, que fica **fora** desta pasta e nunca vai para o GitHub. O conteúdo da aba **SOS** (telefones de emergência, perguntas e respostas, códigos de reserva) fica em `dados/sos.json`, também fora daqui, e é publicado junto.
 2. **Abra o Terminal** e entre nesta pasta:
 
    ```bash
@@ -20,8 +20,8 @@ Esta pasta (`app/`) é o código do app que fica no iPhone. Ela é a **única** 
    ```
 
    O script faz tudo sozinho, nesta ordem:
-   - confere se o roteiro está certo (datas, dias da semana, ids, endereços citados);
-   - criptografa o roteiro com a sua senha;
+   - confere se o roteiro está certo (datas, dias da semana, ids, endereços citados) e se o SOS está certo (ids, contatos e fontes citados, formato dos telefones);
+   - junta o roteiro e o SOS num pacote só e criptografa com a sua senha;
    - confere se nada da viagem vai para o GitHub em texto legível (se achar algo, ele **para** e não envia nada);
    - salva a mudança ("commit") e envia para o GitHub ("push").
 
@@ -61,6 +61,7 @@ Dicas:
 ## O que NUNCA pode ir para o GitHub
 
 - `dados/viagem.json` (o roteiro em texto normal)
+- `dados/sos.json` (o conteúdo da aba SOS em texto normal, com códigos de reserva e o número do bilhete do seguro)
 - `dados/.senha-app` (a senha)
 - qualquer coisa da pasta `documentos/` (vouchers, seguro, passagens, PDFs)
 - backups dos checks (`guatemala-checks-*.json`) e o arquivo de alarmes (`.ics`)
@@ -94,7 +95,7 @@ Abra o endereço do app com `?hoje=AAAA-MM-DD` no fim, por exemplo `…/guatemal
 | `sw.js` | Faz o app abrir sem internet. A versão dele é atualizada sozinha pelo `publicar.mjs`. |
 | `manifest.webmanifest`, `icons/` | Nome e ícone do app na tela de início. |
 | `fonts/` | Fonte Atkinson Hyperlegible (licença livre SIL OFL; o texto da licença está em `fonts/OFL.txt`). Fica dentro do app para funcionar sem internet. |
-| `data.enc.json` | O roteiro criptografado (gerado pelo `publicar.mjs`; não edite à mão). |
+| `data.enc.json` | O roteiro e o conteúdo da aba SOS, criptografados (gerado pelo `publicar.mjs`; não edite à mão). |
 | `scripts/checar-dados.mjs` | Confere o roteiro. |
 | `scripts/publicar.mjs` | Confere, criptografa e publica. |
 | `scripts/cripto.mjs` | A criptografia (a mesma que o app usa no iPhone). |

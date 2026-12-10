@@ -4,7 +4,7 @@
 'use strict';
 
 (() => {
-  const VERSAO_APP = '1.1';
+  const VERSAO_APP = '1.2';
   const CHAVE_SENHA = 'gt.senha';
   const CHAVE_ESTADO = 'gt.estado.v1';
   const CHAVE_ENC = 'gt.dadosEnc';
@@ -184,6 +184,8 @@
       voos: lista(bruto.voos).filter((v) => v && typeof v === 'object'),
       checklist: lista(bruto.checklistGeral).filter((g) => g && typeof g === 'object'),
       pendencias: lista(bruto.pendencias).filter((p) => p && typeof p === 'object'),
+      // Conteúdo da aba SOS (vem no mesmo pacote criptografado; pode não existir)
+      sos: bruto.sos && typeof bruto.sos === 'object' && !Array.isArray(bruto.sos) ? bruto.sos : null,
     };
   }
 
@@ -544,7 +546,216 @@
       ${nLemb ? `<section class="secao">${secaoCab('Não esquecer', nLemb)}<ul class="cartao cartao-lista linhas">${dia.lembretes.map((l) => lembreteHTML(l)).join('')}</ul></section>` : ''}
       ${dormirHTML(dia)}
       ${secaoLugaresHTML(dia, 'explorar')}
-      ${secaoLugaresHTML(dia, 'restaurantes')}`;
+      ${secaoLugaresHTML(dia, 'restaurantes')}
+      <button class="atalho-sos" data-aba="sos"><span class="circulo-ic pequeno">${ic('sos')}</span><span><b>SOS</b> · para quem ligar e o que fazer num problema</span>${ic('avancar')}</button>`;
+  }
+
+  // ---------------------------------------------------------------- aba SOS
+  // Sem acento, minúsculo e só letras e números separados por espaço (a busca compara o começo das palavras)
+  const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const ICONE_CATEGORIA = { saude: 'saude', voo: 'voo', bagagem: 'mala', documento: 'documento', reserva: 'reserva', seguranca: 'seguranca' };
+  const ROTULO_CONFIANCA = { alta: 'alta', media: 'média', baixa: 'baixa' };
+
+  // +50222902810 → +502 2290 2810 · +16367227111 → +1 636 722 7111 · 110 → 110
+  function formatarTel(t) {
+    const s = String(t || '');
+    let m = s.match(/^\+502(\d{4})(\d{4})$/);
+    if (m) return `+502 ${m[1]} ${m[2]}`;
+    m = s.match(/^\+(1|57)(\d{3})(\d{3})(\d{4})$/);
+    if (m) return `+${m[1]} ${m[2]} ${m[3]} ${m[4]}`;
+    m = s.match(/^\+55(\d{2})(\d{4,5})(\d{4})$/);
+    if (m) return `+55 ${m[1]} ${m[2]} ${m[3]}`;
+    return s;
+  }
+  const urlWhats = (n) => `https://wa.me/${String(n).replace(/\D/g, '')}`;
+  const nomeCurtoContato = (c) => String(c.nome || '').split(' (')[0].split(' — ')[0].split(' / ')[0];
+
+  function botaoLigar(c) {
+    if (c.tel) return `<a class="btn-ligar" href="tel:${esc(c.tel)}">${ic('telefone')}<span>${esc(nomeCurtoContato(c))} · ${esc(formatarTel(c.tel))}</span></a>`;
+    if (c.whatsapp) return `<a class="btn-ligar" href="${esc(urlWhats(c.whatsapp))}" target="_blank" rel="noopener">${ic('mensagem')}<span>${esc(nomeCurtoContato(c))} · WhatsApp</span></a>`;
+    return '';
+  }
+
+  // Texto com quebras de linha (\n) e marcadores (•) → parágrafos e lista
+  function formatarTexto(texto) {
+    const blocos = [];
+    let marcadores = [];
+    const fechar = () => { if (marcadores.length) { blocos.push(`<ul class="marcadores">${marcadores.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`); marcadores = []; } };
+    for (const linha of String(texto || '').split('\n')) {
+      const t = linha.trim();
+      if (!t) continue;
+      if (t.startsWith('•')) marcadores.push(t.replace(/^•\s*/, ''));
+      else { fechar(); blocos.push(`<p>${esc(t)}</p>`); }
+    }
+    fechar();
+    return blocos.join('');
+  }
+
+  function contatoRapidoHTML(c) {
+    const principal = c.tel || c.whatsapp;
+    const href = c.tel ? `tel:${c.tel}` : urlWhats(c.whatsapp);
+    const extras = [
+      c.telAlternativo && `<a class="btn-mini" href="tel:${esc(c.telAlternativo)}">${ic('telefone')}ou ${esc(formatarTel(c.telAlternativo))}</a>`,
+      c.telExterior && `<a class="btn-mini" href="tel:${esc(c.telExterior)}">${ic('telefone')}De qualquer linha: ${esc(formatarTel(c.telExterior))}</a>`,
+      c.telPlantao && `<a class="btn-mini" href="tel:${esc(c.telPlantao)}">${ic('telefone')}Plantão 24h: ${esc(formatarTel(c.telPlantao))}</a>`,
+      c.tel && c.whatsapp && `<a class="btn-mini" href="${esc(urlWhats(c.whatsapp))}" target="_blank" rel="noopener">${ic('mensagem')}WhatsApp</a>`,
+    ].filter(Boolean);
+    return `<li class="contato-sos" data-contato="${esc(c.id || '')}">
+      <a class="ligar" href="${esc(href)}"${c.tel ? '' : ' target="_blank" rel="noopener"'} aria-label="${esc(`Ligar para ${c.nome}: ${formatarTel(principal)}`)}">
+        <span class="ligar-ic">${ic(c.tel ? 'telefone' : 'mensagem')}</span>
+        <span class="ligar-texto"><span class="ligar-nome">${esc(c.nome || '')}</span>${c.descricao ? `<span class="ligar-motivo">${esc(c.descricao)}</span>` : ''}</span>
+        <span class="ligar-num">${esc(formatarTel(principal))}</span>
+      </a>
+      ${extras.length ? `<div class="extras">${extras.join('')}</div>` : ''}
+      ${c.nota ? `<p class="nota">${esc(c.nota)}</p>` : ''}
+    </li>`;
+  }
+
+  function fontesHTML(ids, fontes) {
+    return lista(ids).map((id) => objeto(fontes[id]) && fontes[id] ? { ...fontes[id] } : null).filter(Boolean).map((f) => {
+      const quando = /^\d{4}-\d{2}-\d{2}$/.test(f.consultadoEm || '') ? ` (consultado em ${dataCurta(f.consultadoEm)}/${f.consultadoEm.slice(0, 4)})` : '';
+      return f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a>${quando}` : `${esc(f.titulo || '')}${quando}`;
+    }).join(' · ');
+  }
+
+  function perguntaHTML(p, cat, contatosPorId, fontes) {
+    const passos = lista(p.passos).filter((x) => typeof x === 'string');
+    const relacionados = lista(p.contatos).map((id) => contatosPorId[id]).filter(Boolean);
+    const titulo = normalizar(p.pergunta);
+    const busca = normalizar([p.pergunta, p.resposta, passos.join(' '), p.atencao].join(' '));
+    const fontesTxt = fontesHTML(p.fontes, fontes);
+    return `<details class="pergunta" data-pergunta="${esc(p.id || '')}" data-titulo="${esc(titulo)}" data-busca="${esc(busca)}">
+      <summary><span>${esc(p.pergunta || '')}</span>${ic('baixo', 'seta')}</summary>
+      <div class="resposta">
+        ${formatarTexto(p.resposta)}
+        ${passos.length ? `<p class="rotulo">Passo a passo</p><ol class="passos">${passos.map((t, i) => {
+          const id = p.id ? `sos-${p.id}-${i + 1}` : '';
+          return `<li class="passo ${feito(id) ? 'feito' : ''}" ${id ? `data-item="${esc(id)}"` : ''}>${caixaCheck(id, t)}<span class="passo-n">${i + 1}</span><span class="passo-texto">${esc(t)}</span></li>`;
+        }).join('')}</ol>` : ''}
+        ${p.atencao ? `<div class="alerta atencao"><span class="alerta-ic">${ic('alerta')}</span><div><span class="alerta-nivel">Atenção</span><p>${esc(p.atencao)}</p></div></div>` : ''}
+        ${relacionados.length ? `<div class="acoes">${relacionados.map(botaoLigar).join('')}</div>` : ''}
+        <p class="fontes-sos">Confiança: <b>${esc(ROTULO_CONFIANCA[p.confianca] || p.confianca || '—')}</b>${fontesTxt ? ` · Fontes: ${fontesTxt}` : ''}</p>
+      </div>
+    </details>`;
+  }
+
+  // "ABC123 (ida)" → ABC123 · "Recibo 1234567" → 1234567 · "Lista de espera 22/12" → nada para copiar
+  const extrairCodigo = (trecho) => (String(trecho).match(/[A-Z0-9][A-Z0-9.\-]{4,}/) || [])[0] || '';
+
+  function reservaHTML(r) {
+    const trechos = String(r.codigos || '').split(' · ').map((x) => x.trim()).filter(Boolean);
+    const botoes = [
+      r.tel && `<a class="btn-mini" href="tel:${esc(r.tel)}">${ic('telefone')}Ligar</a>`,
+      r.whatsapp && `<a class="btn-mini" href="${esc(urlWhats(r.whatsapp))}" target="_blank" rel="noopener">${ic('mensagem')}WhatsApp</a>`,
+    ].filter(Boolean);
+    return `<li class="linha reserva-sos"><div class="linha-corpo">
+      <p class="linha-titulo"><b>${esc(r.nome || '')}</b></p>
+      ${trechos.length ? `<div class="codigos">${trechos.map((t) => {
+        const cod = extrairCodigo(t);
+        return cod ? `<button class="codigo-btn" data-acao="copiar" data-copiar="${esc(cod)}" aria-label="${esc(`Copiar ${cod}`)}"><span>${esc(t)}</span>${ic('copiar')}</button>` : `<span class="codigo-txt">${esc(t)}</span>`;
+      }).join('')}</div>` : ''}
+      ${r.contato ? `<p class="linha-detalhe">${esc(r.contato)}</p>` : ''}
+      ${botoes.length ? `<div class="extras">${botoes.join('')}</div>` : ''}
+    </div></li>`;
+  }
+
+  function renderSOS() {
+    const S = D.sos;
+    const cab = '<header class="topo-aba"><h1 class="display">SOS</h1><p class="sub-aba">Para quem ligar e o que fazer num problema.</p></header>';
+    if (!S) {
+      return `${cab}<div class="vazio">O conteúdo do SOS ainda não chegou a este aparelho. Abra o app com internet e, em Info, toque em “Buscar atualização”. Numa emergência: polícia 110, bombeiros 122, ASISTUR 1500.</div>`;
+    }
+    const meta = objeto(S.meta);
+    const fontes = objeto(S.fontes);
+    const contatos = lista(S.contatosRapidos).filter((c) => c && typeof c === 'object' && (c.tel || c.whatsapp));
+    const contatosPorId = Object.fromEntries(contatos.filter((c) => c.id).map((c) => [c.id, c]));
+    const categorias = lista(S.categorias).filter((c) => c && typeof c === 'object');
+    const reservas = lista(S.minhasReservas).filter((r) => r && typeof r === 'object');
+    const legenda = objeto(D.meta.legendaConfianca);
+
+    return `${cab}
+      ${contatos.length ? `<section class="secao" id="sos-ligar">${secaoCab('Ligar agora')}
+        <ul class="contatos-sos">${contatos.map(contatoRapidoHTML).join('')}</ul></section>` : ''}
+
+      <section class="secao" id="sos-perguntas">${secaoCab('O que aconteceu?')}
+        <label class="busca"><span class="sr">O que aconteceu?</span>${ic('busca')}<input type="search" id="sos-busca" placeholder="Ex.: mala, atraso, passaporte, cartão" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+        <p class="secao-sub busca-resultado" id="sos-resultado" hidden></p>
+        <div class="categorias">${categorias.map((cat) => {
+          const perguntas = lista(cat.perguntas).filter((p) => p && typeof p === 'object');
+          return `<details class="categoria" data-categoria="${esc(cat.id || '')}">
+            <summary><span class="circulo-ic pequeno">${ic(ICONE_CATEGORIA[cat.icone] || 'info')}</span><span class="cat-titulo">${esc(cat.titulo || '')}</span><span class="contador" data-total="${perguntas.length}">${perguntas.length}</span>${ic('baixo', 'seta')}</summary>
+            <div class="perguntas">${perguntas.map((p) => perguntaHTML(p, cat, contatosPorId, fontes)).join('')}</div>
+          </details>`;
+        }).join('')}</div>
+        <p class="vazio" id="sos-nada" hidden>Nenhuma pergunta encontrada. Tente outra palavra ou ligue para a ASISTUR (1500).</p>
+      </section>
+
+      ${reservas.length ? `<section class="secao" id="sos-reservas">${secaoCab('Minhas reservas e contatos', reservas.length)}
+        <p class="secao-sub">Toque num código para copiar.</p>
+        <ul class="cartao cartao-lista linhas">${reservas.map(reservaHTML).join('')}</ul></section>` : ''}
+
+      <footer class="rodape-sos">
+        ${meta.aviso ? `<p>${esc(meta.aviso)}</p>` : ''}
+        ${Object.keys(legenda).length ? `<p>Confiança: ${Object.entries(legenda).map(([k, v]) => `<b>${esc(ROTULO_CONFIANCA[k] || k)}</b> = ${esc(v)}`).join(' · ')}.</p>` : ''}
+        ${meta.atualizadoEm ? `<p>Atualizado em ${esc(dataCurta(meta.atualizadoEm))}/${esc(String(meta.atualizadoEm).slice(0, 4))}.</p>` : ''}
+      </footer>`;
+  }
+
+  // Mostra as perguntas que têm todas as palavras (pelo começo da palavra).
+  // As que têm as palavras no título sobem para o topo; se só uma tiver, ela já abre.
+  function filtrarSOS(consulta) {
+    const termos = normalizar(consulta).split(' ').filter(Boolean);
+    const tem = (texto) => termos.every((t) => ` ${texto || ''}`.includes(` ${t}`));
+    let total = 0;
+    const noTitulo = [];
+    $$('.categoria').forEach((cat, ci) => {
+      let n = 0;
+      let melhor = 1;
+      cat.querySelectorAll('.pergunta').forEach((p, pi) => {
+        const ok = !termos.length || tem(p.dataset.busca);
+        const titulo = termos.length > 0 && ok && tem(p.dataset.titulo);
+        p.hidden = !ok;
+        p.style.order = termos.length ? String((titulo ? 0 : 100) + pi) : '';
+        if (titulo) { noTitulo.push(p); melhor = 0; }
+        if (ok) n++;
+      });
+      cat.hidden = termos.length > 0 && n === 0;
+      cat.open = termos.length > 0 && n > 0;
+      cat.style.order = termos.length ? String(melhor * 100 + ci) : '';
+      const cont = cat.querySelector('.contador');
+      if (cont) cont.textContent = termos.length ? String(n) : cont.dataset.total;
+      total += n;
+    });
+    for (const p of $$('.pergunta')) if (!termos.length || p.hidden) p.open = false;
+    if (noTitulo.length === 1) noTitulo[0].open = true;
+    const resultado = $('#sos-resultado');
+    if (resultado) {
+      resultado.hidden = !termos.length || total === 0;
+      resultado.textContent = `${total} ${total === 1 ? 'pergunta encontrada' : 'perguntas encontradas'}`;
+    }
+    const nada = $('#sos-nada');
+    if (nada) nada.hidden = !termos.length || total > 0;
+  }
+
+  async function copiarTexto(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch { /* tenta o jeito antigo */ }
+    try {
+      const campo = document.createElement('textarea');
+      campo.value = texto;
+      campo.setAttribute('readonly', '');
+      campo.style.position = 'fixed';
+      campo.style.opacity = '0';
+      document.body.appendChild(campo);
+      campo.select();
+      const ok = document.execCommand('copy');
+      campo.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   }
 
   // ---------------------------------------------------------------- aba Roteiro
@@ -863,7 +1074,7 @@
   // ---------------------------------------------------------------- render e navegação
   function render(direcao) {
     const tela = $('#tela');
-    const html = aba === 'roteiro' ? renderRoteiro() : aba === 'checklist' ? renderChecklist() : aba === 'info' ? renderInfo() : renderHoje();
+    const html = aba === 'roteiro' ? renderRoteiro() : aba === 'checklist' ? renderChecklist() : aba === 'sos' ? renderSOS() : aba === 'info' ? renderInfo() : renderHoje();
     tela.innerHTML = html;
     tela.classList.remove('entra-dir', 'entra-esq');
     if (direcao) { void tela.offsetWidth; tela.classList.add(direcao > 0 ? 'entra-dir' : 'entra-esq'); }
@@ -1000,13 +1211,21 @@
           if (!ok) baixarArquivo('guatemala-alarmes.ics', 'text/calendar;charset=utf-8', gerarICS());
         });
       } else if (acao === 'exportar') exportarBackup();
-      else if (acao === 'atualizar') buscarAtualizacao(true);
+      else if (acao === 'copiar') {
+        const codigo = alvo.dataset.copiar;
+        copiarTexto(codigo).then((ok) => avisar(ok ? `Copiado: ${codigo}` : `Não consegui copiar. O código é ${codigo}`));
+      } else if (acao === 'atualizar') buscarAtualizacao(true);
       else if (acao === 'trocar-senha') {
         if (window.confirm('Apagar a senha salva neste aparelho e digitar uma nova?\nSeus checks continuam salvos.')) {
           apagarLocal(CHAVE_SENHA);
           mostrarBloqueio('Digite a senha nova do app.');
         }
       }
+    });
+
+    // Busca da aba SOS: filtra enquanto digita
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'sos-busca') filtrarSOS(e.target.value);
     });
 
     document.addEventListener('change', (e) => {
@@ -1045,7 +1264,7 @@
 
     window.addEventListener('hashchange', () => {
       const nova = location.hash.replace('#', '');
-      const alvo = ['roteiro', 'checklist', 'info'].includes(nova) ? nova : 'hoje';
+      const alvo = ['roteiro', 'checklist', 'sos', 'info'].includes(nova) ? nova : 'hoje';
       if (D && alvo !== aba) irAba(alvo);
     });
 
@@ -1095,7 +1314,7 @@
     sit = situacao();
     sel = sit.i;
     const doHash = location.hash.replace('#', '');
-    aba = ['roteiro', 'checklist', 'info'].includes(doHash) ? doHash : 'hoje';
+    aba = ['roteiro', 'checklist', 'sos', 'info'].includes(doHash) ? doHash : 'hoje';
     if (parametros.get('ics') === '1') aba = 'info';
     $('#carregando').hidden = true;
     $('#bloqueio').hidden = true;

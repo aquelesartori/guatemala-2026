@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Valida dados/viagem.json antes de publicar.
+// Valida dados/viagem.json e dados/sos.json antes de publicar.
 // Uso (de qualquer pasta):  node app/scripts/checar-dados.mjs   ou   node scripts/checar-dados.mjs
 // Erros impedem a publicação. Avisos são só para você conferir.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PASTA_SCRIPT = dirname(fileURLToPath(import.meta.url));
 export const CAMINHO_DADOS = resolve(PASTA_SCRIPT, '../../dados/viagem.json');
+export const CAMINHO_SOS = resolve(PASTA_SCRIPT, '../../dados/sos.json');
 
 const TIPOS = ['voo', 'transfer', 'passeio', 'refeicao', 'livre', 'reuniao', 'hospedagem'];
 const STATUS_ITEM = ['a-definir', 'aguardando'];
@@ -267,11 +268,102 @@ export function checarDados(caminho = CAMINHO_DADOS) {
   return { erros, avisos, dados, totais: { dias: dias.length, ids: ids.size, lugares: Object.keys(lugares).length, regioes: Object.keys(regioes).length, hospedagens: Object.keys(hospedagens).length } };
 }
 
+// ---------------------------------------------------------------- SOS (dados/sos.json)
+const TEL_OK = (t) => typeof t === 'string' && (/^\+[1-9]\d{6,14}$/.test(t) || /^\d{3,4}$/.test(t));
+const CAMPOS_TEL = ['tel', 'telAlternativo', 'telExterior', 'telPlantao', 'whatsapp'];
+
+export function checarSos(caminho = CAMINHO_SOS) {
+  const erros = [];
+  const avisos = [];
+  if (!existsSync(caminho)) return { erros, avisos: ['Não há dados/sos.json: a aba SOS vai mostrar um aviso.'], dados: null };
+  const texto = readFileSync(caminho, 'utf8');
+  let sos;
+  try {
+    sos = JSON.parse(texto);
+  } catch (e) {
+    return { erros: [`sos.json com erro de sintaxe (vírgula, aspas ou chave faltando): ${e.message}`], avisos, dados: null };
+  }
+  for (const c of chavesRepetidas(texto)) erros.push(`sos.json: chave repetida ${c}`);
+  if (!ehObjeto(sos.meta)) avisos.push('sos.json: falta o bloco "meta".');
+
+  const fontes = ehObjeto(sos.fontes) ? sos.fontes : {};
+  for (const [id, f] of Object.entries(fontes)) {
+    if (!ehObjeto(f) || !f.titulo) avisos.push(`sos.json: a fonte "${id}" está sem título.`);
+    else if (f.url && !/^https?:\/\//.test(f.url)) erros.push(`sos.json: a fonte "${id}" tem um link inválido (${f.url}).`);
+  }
+  const conferirFontes = (lista, onde) => {
+    for (const f of Array.isArray(lista) ? lista : []) if (!Object.hasOwn(fontes, f)) erros.push(`sos.json: ${onde} cita a fonte "${f}", que não existe em "fontes".`);
+  };
+  const conferirTelefones = (obj, onde) => {
+    for (const campo of CAMPOS_TEL) {
+      if (obj[campo] != null && !TEL_OK(obj[campo])) erros.push(`sos.json: ${onde}.${campo} "${obj[campo]}" deve ser +código do país e número, sem espaços (ex.: +50222902810), ou curto (ex.: 110).`);
+    }
+  };
+  const conferirConfianca = (obj, onde) => {
+    if (obj.confianca != null && !CONFIANCAS.includes(obj.confianca)) avisos.push(`sos.json: ${onde} tem confiança "${obj.confianca}" (use alta, media ou baixa).`);
+  };
+
+  const ids = new Map();
+  const registrar = (id, onde) => {
+    if (typeof id !== 'string' || !id.trim()) { erros.push(`sos.json: item sem "id" em ${onde}.`); return; }
+    if (ids.has(id)) erros.push(`sos.json: id repetido "${id}" (em ${ids.get(id)} e em ${onde}).`);
+    else ids.set(id, onde);
+  };
+
+  const contatos = Array.isArray(sos.contatosRapidos) ? sos.contatosRapidos : [];
+  const idsContatos = new Set();
+  contatos.forEach((c, n) => {
+    const onde = `contato ${c.id || n + 1}`;
+    registrar(c.id, onde);
+    idsContatos.add(c.id);
+    if (!c.nome) avisos.push(`sos.json: ${onde} está sem nome.`);
+    if (!c.tel && !c.whatsapp) erros.push(`sos.json: ${onde} não tem telefone nem WhatsApp.`);
+    conferirTelefones(c, onde);
+    conferirConfianca(c, onde);
+    conferirFontes(c.fontes, onde);
+  });
+
+  let nPerguntas = 0;
+  (Array.isArray(sos.categorias) ? sos.categorias : []).forEach((cat, n) => {
+    const onde = `categoria ${cat.id || n + 1}`;
+    registrar(cat.id, onde);
+    if (!cat.titulo) avisos.push(`sos.json: ${onde} está sem título.`);
+    (Array.isArray(cat.perguntas) ? cat.perguntas : []).forEach((p, k) => {
+      nPerguntas++;
+      const ondeP = `pergunta ${p.id || `${k + 1} de ${cat.id}`}`;
+      registrar(p.id, ondeP);
+      if (!p.pergunta) avisos.push(`sos.json: ${ondeP} está sem o texto da pergunta.`);
+      if (!p.resposta) avisos.push(`sos.json: ${ondeP} está sem resposta.`);
+      if (p.passos != null && !(Array.isArray(p.passos) && p.passos.every((x) => typeof x === 'string'))) erros.push(`sos.json: ${ondeP}.passos deve ser uma lista de textos.`);
+      for (const c of Array.isArray(p.contatos) ? p.contatos : []) {
+        if (!idsContatos.has(c)) erros.push(`sos.json: ${ondeP} cita o contato "${c}", que não existe em "contatosRapidos".`);
+      }
+      conferirConfianca(p, ondeP);
+      conferirFontes(p.fontes, ondeP);
+    });
+  });
+
+  const reservas = Array.isArray(sos.minhasReservas) ? sos.minhasReservas : [];
+  reservas.forEach((r, n) => {
+    const onde = `minhasReservas[${n + 1}]${r.nome ? ` (${r.nome})` : ''}`;
+    if (!r.nome) avisos.push(`sos.json: ${onde} está sem nome.`);
+    conferirTelefones(r, onde);
+  });
+
+  if (/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/.test(texto)) erros.push('sos.json: parece haver um CPF. Dados pessoais não devem entrar aqui.');
+
+  return { erros, avisos, dados: sos, totais: { contatos: contatos.length, perguntas: nPerguntas, reservas: reservas.length, fontes: Object.keys(fontes).length } };
+}
+
 // Execução direta pelo terminal
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { erros, avisos, totais } = checarDados();
-  console.log('Checando dados/viagem.json…');
+  const { erros: errosV, avisos: avisosV, totais } = checarDados();
+  const s = checarSos();
+  const erros = [...errosV, ...s.erros];
+  const avisos = [...avisosV, ...s.avisos];
+  console.log('Checando dados/viagem.json e dados/sos.json…');
   if (totais) console.log(`  ${totais.dias} dias · ${totais.ids} itens com id · ${totais.lugares} lugares · ${totais.regioes} regiões · ${totais.hospedagens} hospedagens`);
+  if (s.totais) console.log(`  SOS: ${s.totais.contatos} contatos rápidos · ${s.totais.perguntas} perguntas · ${s.totais.reservas} reservas · ${s.totais.fontes} fontes`);
   if (avisos.length) {
     console.log(`\nAvisos (${avisos.length}) — não impedem a publicação:`);
     for (const a of avisos) console.log(`  • ${a}`);

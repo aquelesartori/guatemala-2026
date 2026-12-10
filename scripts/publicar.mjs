@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Publica o roteiro no app:
-//   1. checa dados/viagem.json;
-//   2. criptografa para app/data.enc.json com a senha de dados/.senha-app;
+// Publica o roteiro (e o conteúdo da aba SOS) no app:
+//   1. checa dados/viagem.json e dados/sos.json;
+//   2. junta os dois num só pacote e criptografa para app/data.enc.json com a senha de dados/.senha-app;
 //   3. confere que nada legível da viagem vai para o GitHub;
 //   4. faz commit e push.
 //
@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { checarDados, CAMINHO_DADOS } from './checar-dados.mjs';
+import { checarDados, checarSos, CAMINHO_DADOS } from './checar-dados.mjs';
 import { criptografar, descriptografar } from './cripto.mjs';
 
 const PASTA_APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,11 +33,18 @@ const git = (...a) => execFileSync('git', ['-C', PASTA_APP, ...a], { encoding: '
 
 // Termos que nunca podem aparecer legíveis no repositório público.
 // Ficam codificados aqui para que este próprio arquivo não os contenha.
-const TERMOS_FIXOS = ['YWRyYQ==', 'QlBHR0NZ', 'NTIwNg=='].map((b) => Buffer.from(b, 'base64').toString());
+const TERMOS_FIXOS = ['YWRyYQ==', 'QlBHR0NZ', 'NTIwNg==', 'R1lHMlE4NjZIWUhW', 'MTYwMjMtMDAwMw=='].map((b) => Buffer.from(b, 'base64').toString());
 
-function termosSensiveis(dados, senha) {
+function termosSensiveis(dados, sos, senha) {
   const termos = new Set(TERMOS_FIXOS);
   const add = (t) => { if (t && String(t).trim().length >= 4) termos.add(String(t).trim()); };
+  if (sos) {
+    // Códigos de reserva e o número do bilhete do seguro (aba SOS)
+    for (const r of sos.minhasReservas || []) {
+      for (const m of String(r.codigos || '').matchAll(/[A-Z0-9][A-Z0-9.\-]{5,}/g)) { add(m[0]); add(m[0].replace(/[.\-]/g, '')); }
+    }
+    for (const m of JSON.stringify(sos).matchAll(/\d{5}-\d{4}(?:-\d+)*/g)) add(m[0]);
+  }
   for (const v of dados.voos || []) add(v.reserva);
   for (const h of Object.values(dados.hospedagens || {})) {
     add(h.nome);
@@ -81,21 +88,27 @@ async function perguntarSenhaNova() {
 async function main() {
   // 1. Checagem
   console.log('1/4 Checando os dados…');
-  const { erros, avisos, dados } = checarDados();
-  for (const a of avisos) console.log(`  • aviso: ${a}`);
+  const checagem = checarDados();
+  const checagemSos = checarSos();
+  const dados = checagem.dados;
+  const sos = checagemSos.dados;
+  const erros = [...checagem.erros, ...checagemSos.erros];
+  for (const a of [...checagem.avisos, ...checagemSos.avisos]) console.log(`  • aviso: ${a}`);
   if (erros.length) {
     for (const e of erros) console.log(`  ✗ ${e}`);
-    parar('Corrija os erros acima em dados/viagem.json antes de publicar.');
+    parar('Corrija os erros acima em dados/viagem.json ou dados/sos.json antes de publicar.');
   }
-  console.log('  ✓ dados válidos');
+  console.log(`  ✓ dados válidos${sos ? ' (roteiro + SOS)' : ''}`);
 
   // 2. Criptografia
   if (TROCAR_SENHA) await perguntarSenhaNova();
   if (!existsSync(CAMINHO_SENHA)) parar('Não achei dados/.senha-app. Crie esse arquivo com a senha do app (só a senha, nada mais).');
   const senha = readFileSync(CAMINHO_SENHA, 'utf8').trim();
   if (!senha) parar('dados/.senha-app está vazio.');
-  const textoClaro = JSON.stringify(JSON.parse(readFileSync(CAMINHO_DADOS, 'utf8')));
-  const termos = termosSensiveis(dados, senha);
+  // Um só pacote criptografado: o roteiro e, se existir, o conteúdo da aba SOS.
+  const viagem = JSON.parse(readFileSync(CAMINHO_DADOS, 'utf8'));
+  const textoClaro = JSON.stringify(sos ? { ...viagem, sos } : viagem);
+  const termos = termosSensiveis(dados, sos, senha);
 
   console.log('2/4 Criptografando…');
   let reaproveitar = false;
@@ -106,7 +119,7 @@ async function main() {
     } catch { /* senha trocada ou arquivo antigo: gera de novo */ }
   }
   if (reaproveitar) {
-    console.log('  ✓ o roteiro não mudou desde a última publicação (arquivo mantido)');
+    console.log('  ✓ o roteiro e o SOS não mudaram desde a última publicação (arquivo mantido)');
   } else {
     let envelope;
     // O texto criptografado é aleatório; se por acaso formar um termo proibido, sorteia de novo.
